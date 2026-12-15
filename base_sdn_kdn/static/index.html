@@ -3,21 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SDN Routing Control</title>
+<title>NetOps AI · Control SDN/KDN NSFNET</title>
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/cytoscape@3/dist/cytoscape.min.js"></script>
 <style>
 :root{--bg:#0f172a;--panel:#111c33;--line:#22304d;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
-header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--line)}
-header h1{font-size:18px;margin:0}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
-main{display:grid;grid-template-columns:1fr 340px;height:calc(100vh - 54px)}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 20px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
+.header-badges{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;background:#0b1426;border:1px solid var(--line);color:#cbd5e1}
+.badge.alert{border-color:#ef4444;background:rgba(239,68,68,.14);color:#fecaca;font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%}
+main{display:grid;grid-template-columns:1fr 370px;height:calc(100vh - 54px)}
 #cy{width:100%;height:100%}
 aside{border-left:1px solid var(--line);overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
-.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
 .algos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .algos button{padding:9px 4px;border-radius:8px;border:1px solid var(--line);background:#0b1426;color:var(--text);cursor:pointer;font-weight:600}
 .algos button.active{background:var(--accent);color:#0f172a;border-color:var(--accent)}
@@ -28,85 +31,52 @@ td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right}
 td:first-child,th:first-child{text-align:left}
 select{background:#0b1426;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;width:100%}
 .row{display:flex;gap:6px;align-items:center}
-.path{font-family:monospace;font-size:13px;color:var(--accent);word-break:break-word}
-.legend span{display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-size:12px}
+.path{font-family:monospace;font-size:13px;color:var(--accent);word-break:break-word;margin:8px 0 0}
+.legend span{display:inline-flex;align-items:center;gap:4px;margin-right:10px;margin-bottom:4px;font-size:12px}
 .legend i{width:18px;height:4px;border-radius:2px;display:inline-block}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
 .kv b{color:var(--muted);font-weight:500}
-@media (max-width:800px){main{grid-template-columns:1fr;grid-template-rows:60vh auto;height:auto}aside{border-left:none}}
-
-/* Inspector flotante: se coloca encima de la topologia, no en el panel lateral */
-main { position: relative; }
-#mapPopup {
-  position: absolute; z-index: 50; box-sizing: border-box;
-  width: 290px; max-width: min(290px, 85vw); max-height: min(340px, 70vh);
-  overflow-y: auto; padding: 13px 15px;
-  border: 1px solid #60a5fa; border-radius: 12px;
-  background: #101e34; color: #f1f5f9;
-  box-shadow: 0 14px 38px rgba(0,0,0,.5);
-}
-#mapPopup .map-popup-title {
-  display:flex; align-items:center; justify-content:space-between;
-  gap:12px; margin-bottom:12px; font-size:15px;
-}
-#mapPopup .map-popup-close {
-  border:1px solid #516783; background:#273a57; color:#f8fafc;
-  border-radius:7px; font-size:21px; width:30px; height:30px;
-  cursor:pointer; flex-shrink:0;
-}
-#mapPopup .kv { font-size:12px; }
-#mapPopup .kv span { overflow-wrap:anywhere; }
-
-
-/* Comparacion ML agrupada por escenario */
-.metric-table { width:100%; border-collapse:collapse; }
-.metric-table td, .metric-table th { padding:7px 6px; }
-.metric-table td:not(:first-child) {
-  text-align:right;
-  font-variant-numeric:tabular-nums;
-}
-.metric-table .metric-group th {
-  text-align:left;
-  padding:15px 8px 8px;
-  color:#7dd3fc;
-  background:rgba(56,189,248,.09);
-  border-top:1px solid rgba(148,163,184,.28);
-}
-.metric-table .rf-row td {
-  font-weight:700;
-  background:rgba(34,197,94,.07);
-}
-
-
-.metric-options {
-  display:flex;
-  flex-direction:column;
-  gap:9px;
-  margin:12px 0 16px;
-}
-.metric-option {
-  display:flex;
-  align-items:center;
-  gap:9px;
-  cursor:pointer;
-  font-size:13px;
-  color:#cbd5e1;
-}
-.metric-option input[type="radio"] {
-  accent-color:#38bdf8;
-  cursor:pointer;
-  width:16px;
-  height:16px;
-  flex-shrink:0;
-}
-
+#mapPopup{position:fixed;z-index:30;background:#0b1426;border:1px solid #38bdf8;border-radius:10px;padding:12px;min-width:230px;max-width:300px;box-shadow:0 12px 28px rgba(0,0,0,.55)}
+.map-popup-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.map-popup-close{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1}
+.metric-table th{color:#7dd3fc;background:rgba(56,189,248,.09);border-top:1px solid rgba(148,163,184,.28)}
+.metric-table .rf-row td{font-weight:700;background:rgba(34,197,94,.07)}
+.metric-options{display:flex;flex-direction:column;gap:7px;margin:8px 0 12px}
+.metric-option{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:#cbd5e1}
+.metric-option input[type="radio"]{accent-color:#38bdf8;cursor:pointer;width:15px;height:15px;flex-shrink:0}
+.feed{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto}
+.feed-item{background:#0b1426;border:1px solid var(--line);border-left:3px solid #38bdf8;border-radius:6px;padding:8px;font-size:12px}
+.feed-item.ok{border-left-color:#22c55e}
+.feed-item.warn{border-left-color:#f59e0b}
+.feed-item.crit{border-left-color:#ef4444}
+.feed-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:3px}
+.feed-title{font-weight:600;color:#e2e8f0}
+.feed-detail{color:#cbd5e1;margin-top:2px;font-family:monospace;font-size:11px}
+@media (max-width:860px){main{grid-template-columns:1fr;grid-template-rows:60vh auto;height:auto}aside{border-left:none}}
 </style>
 </head>
 <body>
 <div id="app">
 <header>
-  <h1>Enrutamiento SDN · NSFNET</h1>
-  <div class="small"><span class="dot" :style="{background: connected ? '#22c55e' : '#ef4444'}"></span>{{ connected ? 'Conectado a la API' : 'Sin conexión' }}</div>
+  <h1>NetOps AI · Enrutamiento SDN/KDN NSFNET</h1>
+  <div class="header-badges">
+    <div class="badge alert" v-if="agent.down_links_count > 0">
+      <span class="dot" style="background:#ef4444"></span>
+      {{ agent.down_links_count }} enlace(s) caído(s)
+    </div>
+    <div class="badge">
+      <span class="dot" :style="{background: agent.hermes_online ? '#22c55e' : '#f59e0b'}"></span>
+      Hermes AI: {{ agent.hermes_online ? 'Activo (Telegram)' : 'Inactivo' }}
+    </div>
+    <div class="badge" v-if="latestMonitor">
+      <span class="dot" :style="{background: latestMonitor.health === 'normal' ? '#22c55e' : '#ef4444'}"></span>
+      Monitor 5m: {{ latestMonitor.health === 'normal' ? 'Normal' : 'Alerta' }}
+    </div>
+    <div class="badge">
+      <span class="dot" :style="{background: connected ? '#22c55e' : '#ef4444'}"></span>
+      {{ connected ? 'API Flask OK' : 'Sin conexión' }}
+    </div>
+  </div>
 </header>
 <main>
   <div id="cy"></div>
@@ -120,27 +90,27 @@ main { position: relative; }
     <div class="kv" v-if="selNode">
       <b>Tipo</b><span>{{ selNode.typeLabel }}</span>
       <template v-if="selNode.type === 'switch'">
-        <b>Protocolo</b><span>OpenFlow 1.3 (configurado)</span>
-        <b>Puertos conectados</b><span>{{ selNode.ports }} (según topología)</span>
-        <b>Switches vecinos</b><span>{{ selNode.neighbors.join(', ') || 'Ninguno' }}</span>
-        <b>Host conectado</b><span>{{ selNode.host }}</span>
+        <b>Protocolo</b><span>OpenFlow 1.3</span>
+        <b>Puertos activos</b><span>{{ selNode.ports }}</span>
+        <b>Vecinos</b><span>{{ selNode.neighbors.join(', ') || 'Ninguno' }}</span>
+        <b>Host local</b><span>{{ selNode.host }}</span>
       </template>
       <template v-else-if="selNode.type === 'host'">
         <b>Dirección IP</b><span>{{ selNode.ip }}</span>
         <b>Switch</b><span>s{{ selNode.sw }}</span>
-        <b>Puerto en switch</b><span>1 (topología NSFNET)</span>
+        <b>Puerto</b><span>1 (NSFNET)</span>
       </template>
       <template v-else-if="selNode.type === 'ctrl'">
         <b>Software</b><span>Ryu</span>
         <b>IP</b><span>{{ topo.controller.ip }}</span>
-        <b>Puerto OpenFlow</b><span>{{ topo.controller.of_port }}</span>
+        <b>OpenFlow</b><span>{{ topo.controller.of_port }}</span>
         <b>API REST</b><span>{{ topo.controller.rest }}</span>
         <b>Switches</b><span>{{ topo.switches.length }}</span>
-        <b>Hosts</b><span>{{ topo.hosts.length }}</span>
-        <b>Enlaces</b><span>{{ topo.links.length }}</span>
+        <b>Enlaces UP</b><span>{{ topo.links.length }} / 21</span>
       </template>
     </div>
     <div class="kv" v-else-if="selLink">
+      <b>Estado</b><span :style="{color: selLink.status==='down' ? '#ef4444' : '#22c55e', fontWeight:700}">{{ selLink.status==='down' ? 'CAÍDO (DOWN)' : 'ACTIVO (UP)' }}</span>
       <b>Capacidad</b><span>{{ selLink.bw }} Mbps</span>
       <b>Retardo</b><span>{{ selLink.delay }} ms</span>
       <b>Throughput</b><span>{{ ((Number(selLink.util)||0)*(Number(selLink.bw)||0)).toFixed(2) }} Mbps</span>
@@ -157,58 +127,100 @@ main { position: relative; }
       <p class="small" style="margin:8px 0 0">{{ algoDesc }}</p>
       <p class="small" v-if="lastChange" style="margin:4px 0 0">{{ lastChange }}</p>
     </div>
+
     <div class="card">
       <h2>Consultar ruta</h2>
       <div class="row">
         <select v-model.number="src"><option v-for="h in topo.hosts" :value="h.switch">{{ h.id }}</option></select>
-        <span>→</span>
+        <span> → </span>
         <select v-model.number="dst"><option v-for="h in topo.hosts" :value="h.switch">{{ h.id }}</option></select>
       </div>
       <p class="path" v-if="path.length">h{{ src }} → {{ path.map(s => 's' + s).join(' → ') }} → h{{ dst }}</p>
-      <p class="small" v-else>Selecciona origen y destino distintos.</p>
+      <p class="small" v-else>Sin ruta disponible o mismo host.</p>
     </div>
+
+    <div class="card">
+      <h2>
+        <span>Bitácora Hermes AI (En vivo)</span>
+        <span style="color:#38bdf8;font-weight:600">{{ agent.audit_events.length }} eventos</span>
+      </h2>
+      <div class="feed" v-if="agent.audit_events.length || latestMonitor">
+        <div v-for="(ev, idx) in agent.audit_events.slice(0, 5)" :key="'a'+idx"
+             class="feed-item" :class="ev.executed ? 'ok' : 'warn'">
+          <div class="feed-meta">
+            <span>{{ formatEventLabel(ev.event) }}</span>
+            <span>{{ shortTime(ev.timestamp) }}</span>
+          </div>
+          <div class="feed-title">
+            {{ ev.approved_by ? 'Aprobado por ' + ev.approved_by : (ev.pair || 'Operación NetOps') }}
+          </div>
+          <div class="feed-detail" v-if="ev.before_path && ev.after_path">
+            {{ ev.before_path }} ⇒ {{ ev.after_path }}
+          </div>
+          <div class="feed-detail" v-else-if="ev.reason">
+            {{ ev.reason }}
+          </div>
+        </div>
+        <div v-if="latestMonitor" class="feed-item" :class="latestMonitor.health === 'normal' ? '' : 'crit'">
+          <div class="feed-meta">
+            <span>Monitor automático (Cron 5m)</span>
+            <span>{{ shortTime(latestMonitor.timestamp) }}</span>
+          </div>
+          <div class="feed-title">Estado de red: {{ latestMonitor.health.toUpperCase() }}</div>
+          <div class="feed-detail" v-if="latestMonitor.alerts && latestMonitor.alerts.length">
+            Alertas: {{ latestMonitor.alerts.length }} detectadas
+          </div>
+        </div>
+      </div>
+      <p class="small" v-else>Esperando eventos del agente o del monitor...</p>
+    </div>
+
     <div class="card">
       <h2>Enlaces más cargados</h2>
       <table>
         <tr><th>Enlace</th><th>Cap.</th><th>Thr.</th><th>Util.</th><th>Pred.</th></tr>
-        <tr v-for="l in topLinks" :key="l.src + '-' + l.dst"><td>s{{ l.src }}–s{{ l.dst }}</td><td>{{ l.bw }} Mb</td><td>{{ ((Number(l.util) || 0) * (Number(l.bw) || 0)).toFixed(2) }} Mb</td><td>{{ pct(l.util) }}</td><td>{{ pct(l.pred) }}</td></tr>
+        <tr v-for="l in topLinks" :key="l.src + '-' + l.dst">
+          <td>s{{ l.src }}–s{{ l.dst }}</td>
+          <td>{{ l.bw }} Mb</td>
+          <td>{{ ((Number(l.util) || 0) * (Number(l.bw) || 0)).toFixed(2) }} Mb</td>
+          <td>{{ pct(l.util) }}</td>
+          <td>{{ pct(l.pred) }}</td>
+        </tr>
       </table>
     </div>
+
     <div class="card">
       <h2>Modelo ML (conjunto de prueba)</h2>
-  <p class="small">Selecciona el escenario para comparar los modelos:</p>
-  <div class="metric-options">
-  <label v-for="grupo in metricGroups" :key="grupo" class="metric-option">
-    <input type="radio" name="escenario_ml"
-           v-model="metricGroup" :value="grupo">
-    <span>{{ grupo }}</span>
-  </label>
-</div>
-  <table v-if="metrics" class="metric-table">
-    <thead>
-      <tr>
-        <th>Modelo</th><th>MSE</th><th>RMSE</th><th>MAE</th>
-      </tr>
-    </thead>
-    <tbody>
-      <template v-for="nombre in ['Baseline', 'Regresion lineal', 'Random Forest']" :key="nombre">
-        <tr v-if="metrics[nombre] && metrics[nombre][metricGroup]"
-            :class="{ 'rf-row': nombre === 'Random Forest' }">
-          <td>{{ nombre }}</td>
-          <td>{{ Number(metrics[nombre][metricGroup].MSE).toFixed(5) }}</td>
-          <td>{{ Number(metrics[nombre][metricGroup].RMSE).toFixed(5) }}</td>
-          <td>{{ Number(metrics[nombre][metricGroup].MAE).toFixed(5) }}</td>
-        </tr>
-      </template>
-    </tbody>
-  </table>
+      <div class="metric-options">
+        <label v-for="grupo in metricGroups" :key="grupo" class="metric-option">
+          <input type="radio" name="escenario_ml" v-model="metricGroup" :value="grupo">
+          <span>{{ grupo }}</span>
+        </label>
+      </div>
+      <table v-if="metrics" class="metric-table">
+        <thead>
+          <tr><th>Modelo</th><th>MSE</th><th>RMSE</th><th>MAE</th></tr>
+        </thead>
+        <tbody>
+          <template v-for="nombre in ['Baseline', 'Regresion lineal', 'Random Forest']" :key="nombre">
+            <tr v-if="metrics[nombre] && metrics[nombre][metricGroup]" :class="{ 'rf-row': nombre === 'Random Forest' }">
+              <td>{{ nombre }}</td>
+              <td>{{ Number(metrics[nombre][metricGroup].MSE).toFixed(5) }}</td>
+              <td>{{ Number(metrics[nombre][metricGroup].RMSE).toFixed(5) }}</td>
+              <td>{{ Number(metrics[nombre][metricGroup].MAE).toFixed(5) }}</td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
     </div>
+
     <div class="card legend">
       <h2>Leyenda</h2>
       <span><i style="background:#22c55e"></i>&lt;30%</span>
       <span><i style="background:#f59e0b"></i>30–70%</span>
       <span><i style="background:#ef4444"></i>&gt;70%</span>
-      <span><i style="background:#38bdf8"></i>Ruta</span>
+      <span><i style="background:#38bdf8"></i>Ruta activa</span>
+      <span><i style="background:#ef4444;border-top:2px dashed #0f172a"></i>Enlace caído</span>
       <label class="small" style="display:block;margin-top:8px"><input type="checkbox" v-model="showControl"> Mostrar canal de control</label>
     </div>
   </aside>
@@ -221,18 +233,20 @@ const color = u => u < 0.3 ? '#22c55e' : (u < 0.7 ? '#f59e0b' : '#ef4444');
 Vue.createApp({
   data() {
     return {
-      topo: { algo: '', switches: [], hosts: [], links: [], controller: null },
+      topo: { algo: '', switches: [], hosts: [], links: [], down_links: [], controller: null },
+      agent: { hermes_online: false, down_links_count: 0, down_links: [], audit_events: [], monitor_events: [] },
       algos: [{ id: 'hops', label: 'Saltos' }, { id: 'bw', label: 'Ancho banda' }, { id: 'ml', label: 'ML' }],
       busy: false, connected: false, lastChange: '', metrics: null, metricGroup: 'General',
-      src: 1, dst: 14, path: [], showControl: true, selId: '', selNodeId: '', popup: {visible:false,x:0,y:0}
+      src: 1, dst: 14, path: [], showControl: true, selId: '', selNodeId: '', popup: { visible: false, x: 0, y: 0 }
     };
   },
   computed: {
+    latestMonitor() {
+      return (this.agent.monitor_events && this.agent.monitor_events.length) ? this.agent.monitor_events[0] : null;
+    },
     metricGroups() {
       const grupos = Object.keys(this.metrics?.Baseline || {});
-      const normalizar = s => s.toLowerCase()
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
+      const normalizar = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       const prioridad = g => {
         const s = normalizar(g);
         if (s.includes('general')) return 0;
@@ -241,11 +255,8 @@ Vue.createApp({
         if (/1\s*%/.test(s)) return 2;
         return 4;
       };
-
-      return grupos.sort((a,b) => prioridad(a) - prioridad(b));
+      return grupos.sort((a, b) => prioridad(a) - prioridad(b));
     },
-    
-
     algoDesc() {
       return {
         hops: 'Dijkstra sin ML: peso = 1 por salto.',
@@ -253,15 +264,20 @@ Vue.createApp({
         ml: 'Dijkstra con ML: peso = retardo / (1 − utilización predicha). Se recalcula cada 10 s.'
       }[this.topo.algo] || '';
     },
+    allLinks() {
+      const up = (this.topo.links || []).map(l => ({ ...l, status: 'up' }));
+      const down = (this.topo.down_links || []).map(l => ({ ...l, util: 0, pred: 0, status: 'down' }));
+      return [...up, ...down];
+    },
     selNode() {
       const id = this.selNodeId;
       if (!id) return null;
       if (id === 'ctrl') {
-        return this.topo.controller ? {type:'ctrl', typeLabel:'Controlador SDN', name:'Ryu'} : null;
+        return this.topo.controller ? { type: 'ctrl', typeLabel: 'Controlador SDN', name: 'Ryu' } : null;
       }
       const host = this.topo.hosts.find(h => h.id === id);
       if (host) {
-        return {type:'host', typeLabel:'Host', name:host.id, ip:host.ip, sw:host.switch};
+        return { type: 'host', typeLabel: 'Host', name: host.id, ip: host.ip, sw: host.switch };
       }
       if (/^s[0-9]+$/.test(id)) {
         const num = Number(id.slice(1));
@@ -269,16 +285,22 @@ Vue.createApp({
         const neighbors = this.topo.links
           .filter(l => l.src === num || l.dst === num)
           .map(l => 's' + (l.src === num ? l.dst : l.src))
-          .sort((a,b) => Number(a.slice(1)) - Number(b.slice(1)));
+          .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
         const attachedHost = this.topo.hosts.find(h => h.switch === num);
-        return {type:'switch', typeLabel:'Switch OVS', name:id,
-          neighbors, host:attachedHost ? attachedHost.id : 'Ninguno',
-          ports:neighbors.length + (attachedHost ? 1 : 0)};
+        return {
+          type: 'switch', typeLabel: 'Switch OVS', name: id,
+          neighbors, host: attachedHost ? attachedHost.id : 'Ninguno',
+          ports: neighbors.length + (attachedHost ? 1 : 0)
+        };
       }
       return null;
     },
-    selLink() { return this.topo.links.find(l => `e${l.src}-${l.dst}` === this.selId) || null; },
-    topLinks() { return [...this.topo.links].sort((a, b) => b.util - a.util).slice(0, 6); }
+    selLink() {
+      return this.allLinks.find(l => `e${l.src}-${l.dst}` === this.selId) || null;
+    },
+    topLinks() {
+      return [...(this.topo.links || [])].sort((a, b) => b.util - a.util).slice(0, 6);
+    }
   },
   watch: {
     src() { this.loadPath(); },
@@ -286,29 +308,40 @@ Vue.createApp({
     showControl(v) { if (cy) cy.$('edge.ctrl').style('display', v ? 'element' : 'none'); }
   },
   methods: {
-    pct(x) { return Math.round(x * 100) + '%'; },
+    pct(x) { return Math.round((Number(x) || 0) * 100) + '%'; },
+    shortTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      return isNaN(d) ? ts.slice(11, 19) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    },
+    formatEventLabel(ev) {
+      return {
+        reroute_applied_and_verified: 'Cambio de ruta verificado',
+        proposal_generated: 'Propuesta de ruta generada'
+      }[ev] || ev || 'Evento';
+    },
     showMapPopup(e) {
       const isNode = e.target.isNode();
       this.selNodeId = isNode ? e.target.id() : '';
       this.selId = isNode ? '' : e.target.id();
-      const graph = cy.container().getBoundingClientRect();
-      const main = cy.container().parentElement.getBoundingClientRect();
-      const pt = e.renderedPosition ||
-        (isNode ? e.target.renderedPosition() : e.target.renderedMidpoint());
-      const left = graph.left - main.left;
-      const top = graph.top - main.top;
-      const width = Math.min(290, Math.max(160, graph.width - 16));
-      const x = Math.max(left + 8,
-        Math.min(left + pt.x + 16, left + graph.width - width - 8));
-      const y = Math.max(top + 8,
-        Math.min(top + pt.y + 14, top + graph.height - 250));
-      this.popup = { visible:true, x, y };
+      const oe = e.originalEvent || {};
+      this.popup = {
+        visible: true,
+        x: Math.min(window.innerWidth - 315, Math.max(12, (oe.clientX || 120) + 12)),
+        y: Math.min(window.innerHeight - 220, Math.max(62, (oe.clientY || 120) + 12))
+      };
     },
     async refresh() {
       try {
-        const t = await (await fetch('/api/topology')).json();
+        const [tRes, aRes] = await Promise.all([
+          fetch('/api/topology'),
+          fetch('/api/agent-activity')
+        ]);
+        const t = await tRes.json();
+        const a = await aRes.json();
         const first = !cy;
         this.topo = t;
+        this.agent = a;
         this.connected = true;
         if (first) this.draw(); else this.updateEdges();
         this.loadPath();
@@ -317,7 +350,7 @@ Vue.createApp({
     draw() {
       const els = [];
       this.topo.switches.forEach(s => els.push({ data: { id: 's' + s, label: 's' + s, type: 'switch' } }));
-      this.topo.links.forEach(l => els.push({
+      this.allLinks.forEach(l => els.push({
         data: { id: `e${l.src}-${l.dst}`, source: 's' + l.src, target: 's' + l.dst, color: '#22c55e', w: 2, lbl: '' },
         classes: 'net'
       }));
@@ -327,37 +360,25 @@ Vue.createApp({
           { selector: 'node[type="switch"]', style: { 'background-color': '#1e3a8a', 'border-color': '#60a5fa', 'border-width': 2, 'label': 'data(label)', 'color': '#e2e8f0', 'font-size': 11, 'text-valign': 'center', 'width': 34, 'height': 34, 'shape': 'round-rectangle' } },
           { selector: 'node[type="host"]', style: { 'background-color': '#334155', 'label': 'data(label)', 'color': '#94a3b8', 'font-size': 9, 'width': 18, 'height': 18, 'text-valign': 'bottom', 'text-margin-y': 3, 'text-wrap': 'wrap' } },
           { selector: 'node[type="ctrl"]', style: { 'background-color': '#7c3aed', 'label': 'data(label)', 'color': '#ffffff', 'font-size': 11, 'width': 80, 'height': 40, 'shape': 'round-rectangle', 'text-valign': 'center', 'text-wrap': 'wrap' } },
-          { selector: 'edge.net', style: { 'line-color': 'data(color)', 'width': 'data(w)', 'label': 'data(lbl)', 'font-size': 8, 'color': '#cbd5e1', 'text-background-color': '#0f172a', 'text-background-opacity': 0.8, 'text-background-padding': 1 } },
+          { selector: 'edge.net', style: { 'line-color': 'data(color)', 'width': 'data(w)', 'label': 'data(lbl)', 'font-size': 8, 'color': '#cbd5e1', 'text-background-color': '#0f172a', 'text-background-opacity': 0.85, 'text-background-padding': 2 } },
+          { selector: 'edge.downlink', style: { 'line-color': '#ef4444', 'line-style': 'dashed', 'width': 3, 'opacity': 0.85 } },
           { selector: 'edge.hostl', style: { 'line-color': '#475569', 'width': 1 } },
           { selector: 'edge.ctrl', style: { 'line-color': '#7c3aed', 'width': 1, 'line-style': 'dashed', 'opacity': 0.35 } },
           { selector: 'edge.onpath', style: { 'line-color': '#38bdf8', 'width': 7, 'z-index': 10 } },
           { selector: 'node.onpath', style: { 'border-color': '#38bdf8', 'border-width': 3, 'background-color': '#0369a1' } }
         ]
       });
-
-      // Posiciones fijas tipo mapa NSFNET usando objetos { x, y }
       const POS = {
-        1: { x: 0, y: 380 },
-        2: { x: 110, y: 220 },
-        3: { x: 160, y: 60 },
-        4: { x: 300, y: 260 },
-        5: { x: 430, y: 330 },
-        6: { x: 330, y: 60 },
-        7: { x: 470, y: 470 },
-        8: { x: 290, y: 470 },
-        9: { x: 620, y: 430 },
-        10: { x: 560, y: 230 },
-        11: { x: 740, y: 360 },
-        12: { x: 800, y: 180 },
-        13: { x: 820, y: 430 },
-        14: { x: 940, y: 300 }
+        1: { x: 0, y: 380 }, 2: { x: 110, y: 220 }, 3: { x: 160, y: 60 },
+        4: { x: 300, y: 260 }, 5: { x: 430, y: 330 }, 6: { x: 330, y: 60 },
+        7: { x: 470, y: 470 }, 8: { x: 290, y: 470 }, 9: { x: 620, y: 430 },
+        10: { x: 560, y: 230 }, 11: { x: 740, y: 360 }, 12: { x: 800, y: 180 },
+        13: { x: 820, y: 430 }, 14: { x: 940, y: 300 }
       };
-
       cy.nodes().forEach(nd => {
         const p = POS[+nd.id().slice(1)];
         if (p) nd.position(p);
       });
-
       const bb = cy.nodes().boundingBox();
       const cx = (bb.x1 + bb.x2) / 2, cyy = (bb.y1 + bb.y2) / 2;
       this.topo.hosts.forEach(h => {
@@ -376,9 +397,24 @@ Vue.createApp({
       cy.fit(undefined, 30);
     },
     updateEdges() {
-      this.topo.links.forEach(l => {
-        const e = cy.$id(`e${l.src}-${l.dst}`);
-        if (e.length) e.data({ color: color(l.util), w: 2 + l.bw / 2.5, lbl: (l.util > 0.02 || l.pred > 0.02) ? `${this.pct(l.util)} | p ${this.pct(l.pred)}` : '' });
+      this.allLinks.forEach(l => {
+        const id = `e${l.src}-${l.dst}`;
+        let e = cy.$id(id);
+        if (!e.length) {
+          cy.add({ data: { id, source: 's' + l.src, target: 's' + l.dst, color: '#22c55e', w: 2, lbl: '' }, classes: 'net' });
+          e = cy.$id(id);
+        }
+        if (l.status === 'down') {
+          e.addClass('downlink');
+          e.data({ color: '#ef4444', w: 3, lbl: 'CAÍDO' });
+        } else {
+          e.removeClass('downlink');
+          e.data({
+            color: color(l.util),
+            w: 2 + l.bw / 2.5,
+            lbl: (l.util > 0.02 || l.pred > 0.02) ? `${this.pct(l.util)} | p ${this.pct(l.pred)}` : ''
+          });
+        }
       });
     },
     async loadPath() {
