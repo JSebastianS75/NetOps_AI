@@ -1,0 +1,190 @@
+import csv, json, os, threading, time
+from collections import defaultdict, deque
+from itertools import permutations
+import joblib
+import networkx as nx
+import numpy as np
+import pandas as pd
+from flask import Flask, jsonify, request, send_from_directory
+from flask_cors import CORS
+from routing import RYU, N, HOST_PORT, add_flow, clear_flows, session
+from collector import INFO, port_map, read_ports
+
+CONTROLLER = {"ip": "192.168.56.103", "of_port": 6653, "rest": RYU}
+ML_REFRESH = 10  # segundos entre recalculos en modo ml
+POLL = 2         # segundos entre lecturas de estadisticas
+
+bundle = joblib.load("model.joblib")
+MODEL, FEATURES = bundle["model"], bundle["features"]
+
+# Registro experimental controlado
+RECORD_DATASET = os.environ.get("KDN_RECORD_DATASET", "0") == "1"
+LOG = None
+LOGW = None
+
+if RECORD_DATASET:
+    _new = not os.path.exists("dataset.csv") or os.path.getsize("dataset.csv") == 0
+    LOG = open("dataset.csv", "a", newline="")
+    LOGW = csv.writer(LOG)
+    if _new:
+        LOGW.writerow(["ts", "src", "dst", "bw", "delay", "tx_mbps", "util",
+                        "tx_pkts", "drops"])
+        LOG.flush()
+
+app = Flask(__name__, static_folder='static')
+CORS(app)
+lock = threading.Lock()
+
+hist = defaultdict(lambda: deque(maxlen=6))  # (a,b) -> [(util, pkts, drops)]
+state = {"algo": "hops", "util": {}, "pred": {}, "paths": {}, "pm": {},
+         "last_install": 0, "installing": False}
+
+# ---------- pesos y rutas ----------
+def weight(algo, a, b):
+    bw, delay = INFO[(a, b)]
+    if algo == "hops":
+        return 1.0
+    if algo == "bw":
+        return 100.0 / bw
+    p = min(state["pred"].get((a, b), 0.0), 0.95)  # ml
+    return delay / (1.0 - p)
+
+def build_graph(algo):
+    G = nx.DiGraph()
+    for (d, p), nb in state["pm"].items():
+        G.add_edge(d, nb, port=p, weight=weight(algo, d, nb))
+    return G
+
+def install(algo, full=False):
+    with lock:
+        state["installing"] = True
+        G = build_graph(algo)
+        changed = 0
+        for s, d in permutations(range(1, N + 1), 2):
+            try:
+                path = nx.dijkstra_path(G, s, d, weight="weight")
+            except (nx.NetworkXNoPath, nx.NodeNotFound):
+                continue
+            if not full and state["paths"].get((s, d)) == path:
+                continue
+            for i, sw in enumerate(path):
+                out = HOST_PORT if sw == d else G[sw][path[i + 1]]["port"]
+                add_flow(sw, s, d, out)
+            state["paths"][(s, d)] = path
+            changed += 1
+        state["algo"] = algo
+        state["last_install"] = time.time()
+        state["installing"] = False
+        print(f"[{time.strftime('%H:%M:%S')}] algoritmo={algo} rutas cambiadas={changed}")
+        return changed
+
+# ---------- monitoreo + prediccion ----------
+def predict():
+    rows, keys = [], []
+    for k, h in hist.items():
+        if len(h) < 4:
+            continue
+        u = [x[0] for x in h]
+        rows.append({
+            "util": u[-1],
+            "util_l1": u[-2],
+            "util_l2": u[-3],
+            "util_l3": u[-4],
+            "util_ma5": float(np.mean(u[-5:])),
+            "tx_pkts": h[-1][1],
+            "drops": h[-1][2],
+            "bw": INFO[k][0],
+            "delay": INFO[k][1]
+        })
+        keys.append(k)
+    if rows:
+        preds = MODEL.predict(pd.DataFrame(rows)[FEATURES])
+        state["pred"] = {
+            k: float(np.clip(v, 0, 1.2))
+            for k, v in zip(keys, preds)
+        }
+        state["util"] = {
+            k: h[-1][0]
+            for k, h in hist.items() if h
+        }
+
+def monitor():
+    prev, pt, it = read_ports(), time.time(), 0
+    while True:
+        time.sleep(POLL)
+        try:
+            if it % 15 == 0:
+                state["pm"] = port_map()
+            cur, now = read_ports(), time.time()
+        except Exception as e:
+            print("monitor:", e)
+            continue
+        dt = now - pt
+        for (d, p), nb in state["pm"].items():
+            if (d, p) in cur and (d, p) in prev and (d, nb) in INFO:
+                bw, delay = INFO[(d, nb)]
+                db = cur[(d, p)][0] - prev[(d, p)][0]
+                dpk = cur[(d, p)][1] - prev[(d, p)][1]
+                ddr = cur[(d, p)][2] - prev[(d, p)][2]
+                mbps = db * 8 / dt / 1e6
+                util = min(max(mbps / bw, 0.0), 1.2)
+                hist[(d, nb)].append((util, dpk, ddr))
+                if RECORD_DATASET:
+                    LOGW.writerow([round(now, 2), d, nb, bw, delay, round(mbps, 8),
+                                    round(mbps / bw, 8), dpk, ddr])
+                    LOG.flush()
+        prev, pt, it = cur, now, it + 1
+        predict()
+        if state["algo"] == "ml" and not state["installing"] \
+           and now - state["last_install"] > ML_REFRESH:
+            threading.Thread(target=install, args=("ml",), daemon=True).start()
+
+# ---------- API para la GUI ----------
+@app.get("/api/topology")
+def topology():
+    switches = sorted(session.get(f"{RYU}/stats/switches", timeout=5).json())
+    links, seen = [], set()
+    for (d, p), nb in state["pm"].items():
+        key = tuple(sorted((d, nb)))
+        if key in seen:
+            continue
+        seen.add(key)
+        a, b = key
+        bw, delay = INFO[key]
+        links.append({
+            "src": a, "dst": b, "bw": bw, "delay": delay,
+            "util": round(max(state["util"].get((a, b), 0), state["util"].get((b, a), 0)), 3),
+            "pred": round(max(state["pred"].get((a, b), 0), state["pred"].get((b, a), 0)), 3),
+        })
+    hosts = [{"id": f"h{i}", "ip": f"10.0.0.{i}", "switch": i} for i in switches]
+    return jsonify({"controller": CONTROLLER, "switches": switches,
+                    "hosts": hosts, "links": links, "algo": state["algo"]})
+
+@app.get("/api/path")
+def path():
+    s, d = int(request.args["src"]), int(request.args["dst"])
+    return jsonify({"src": s, "dst": d, "algo": state["algo"],
+                    "path": state["paths"].get((s, d), [])})
+
+@app.post("/api/algorithm")
+def set_algorithm():
+    algo = request.get_json(force=True).get("algo")
+    if algo not in ("hops", "bw", "ml"):
+        return jsonify({"error": "algo debe ser hops, bw o ml"}), 400
+    changed = install(algo)
+    return jsonify({"algo": algo, "changed": changed})
+
+@app.get("/api/metrics")
+def model_metrics():
+    return jsonify(json.load(open("metrics.json")))
+
+@app.get("/")
+def index():
+    return send_from_directory("static", "index.html")
+
+if __name__ == "__main__":
+    state["pm"] = port_map()
+    clear_flows(range(1, N + 1))
+    install("hops", full=True)
+    threading.Thread(target=monitor, daemon=True).start()
+    app.run(host="0.0.0.0", port=5000, threaded=True)

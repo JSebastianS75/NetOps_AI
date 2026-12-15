@@ -1,0 +1,17 @@
+{"timestamp": "2026-12-15T17:15:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T17:19:07+00:00", "health": "anomaly_detected", "action": "alert_sent", "alerts": ["Congestión activa en s6-s14: util=100.2% (>= 70%)", "Congestión activa en s3-s6: util=100.3% (>= 70%)"], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-15T17:20:01+00:00", "health": "anomaly_detected", "action": "alert_sent", "alerts": ["Congestión activa en s6-s14: util=97.6% (>= 70%)", "Congestión activa en s3-s6: util=96.3% (>= 70%)"], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-15T17:25:01+00:00", "health": "normal", "action": "recovery_sent", "alerts": [], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-15T17:27:42+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T17:30:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T17:35:03+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T17:40:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T17:45:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T17:50:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T17:55:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T18:00:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T18:05:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T18:10:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T18:15:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T18:20:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T18:25:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}

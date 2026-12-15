@@ -1,0 +1,16 @@
+services:
+  hermes-netops:
+    image: nousresearch/hermes-agent:stable
+    container_name: hermes-netops
+    restart: unless-stopped
+    network_mode: host
+    command: ["sleep", "infinity"]
+    env_file:
+      - ${HOME}/.hermes/.env
+    environment:
+      - HERMES_UID=1000
+      - HERMES_GID=1000
+      - NETOPS_AUDIT_LOG=/opt/NetOps_AI/logs/audit.jsonl
+    volumes:
+      - ${HOME}/.hermes:/opt/data
+      - ./:/opt/NetOps_AI
