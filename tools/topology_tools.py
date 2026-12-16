@@ -4,7 +4,7 @@ import argparse, json, os, urllib.request
 from datetime import datetime, timezone
 
 FLASK_URL = os.getenv("FLASK_API_URL", "http://127.0.0.1:5000").rstrip("/")
-TIMEOUT = float(os.getenv("NETOPS_TIMEOUT", "3.0"))
+TIMEOUT = float(os.getenv("NETOPS_TIMEOUT", "6.0"))
 
 def get_network_topology(flask_url: str = FLASK_URL, timeout: float = TIMEOUT) -> dict:
     ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -15,6 +15,8 @@ def get_network_topology(flask_url: str = FLASK_URL, timeout: float = TIMEOUT) -
         return {"tool": "get_network_topology", "timestamp": ts, "status": "unreachable", "error": str(exc)}
 
     links = data.get("links", [])
+    down_links = data.get("down_links", [])
+    down_switches = data.get("down_switches", [])
     top_links = sorted(links, key=lambda l: (l.get("util", 0), l.get("pred", 0)), reverse=True)[:5]
     return {
         "tool": "get_network_topology",
@@ -24,8 +26,10 @@ def get_network_topology(flask_url: str = FLASK_URL, timeout: float = TIMEOUT) -
         "active_algorithm": data.get("algo"),
         "controller": data.get("controller"),
         "switch_count": len(data.get("switches", [])),
+        "down_switches": [f"s{x}" for x in down_switches],
         "host_count": len(data.get("hosts", [])),
         "link_count": len(links),
+        "down_links": [f"s{l['src']}-s{l['dst']}" for l in down_links],
         "top_loaded_links": top_links,
         "links": links,
     }

@@ -94,6 +94,10 @@ aside { padding: 16px; gap: 14px; }
 <header>
   <h1>NetOps AI · Enrutamiento SDN/KDN NSFNET</h1>
   <div class="header-badges">
+    <div class="badge alert" v-if="topo.down_switches && topo.down_switches.length > 0">
+      <span class="dot" style="background:#ef4444"></span>
+      {{ topo.down_switches.length }} nodo(s) caído(s) ({{ topo.down_switches.map(s => 's' + s).join(', ') }})
+    </div>
     <div class="badge alert" v-if="agent.down_links_count > 0">
       <span class="dot" style="background:#ef4444"></span>
       {{ agent.down_links_count }} enlace(s) caído(s)
@@ -124,9 +128,13 @@ aside { padding: 16px; gap: 14px; }
     <div class="kv" v-if="selNode">
       <b>Tipo</b><span>{{ selNode.typeLabel }}</span>
       <template v-if="selNode.type === 'switch'">
+        <b>Estado</b><span :style="{color: selNode.isDown ? '#ef4444' : '#22c55e', fontWeight:700}">{{ selNode.isDown ? 'CAÍDO (DOWN)' : 'ACTIVO (UP)' }}</span>
         <b>Protocolo</b><span>OpenFlow 1.3</span>
         <b>Puertos activos</b><span>{{ selNode.ports }}</span>
-        <b>Vecinos</b><span>{{ selNode.neighbors.join(', ') || 'Ninguno' }}</span>
+        <b>Vecinos activos</b><span>{{ selNode.neighbors.join(', ') || 'Ninguno' }}</span>
+        <template v-if="selNode.downLinks && selNode.downLinks.length">
+          <b>Enlaces caídos</b><span style="color:#fca5a5">{{ selNode.downLinks.join(', ') }}</span>
+        </template>
         <b>Host local</b><span>{{ selNode.host }}</span>
       </template>
       <template v-else-if="selNode.type === 'host'">
@@ -302,16 +310,20 @@ Vue.createApp({
       }
       if (/^s[0-9]+$/.test(id)) {
         const num = Number(id.slice(1));
-        if (!this.topo.switches.includes(num)) return null;
-        const neighbors = this.topo.links
+        const isDown = !(this.topo.switches || []).includes(num);
+        const neighbors = (this.topo.links || [])
           .filter(l => l.src === num || l.dst === num)
           .map(l => 's' + (l.src === num ? l.dst : l.src))
           .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
-        const attachedHost = this.topo.hosts.find(h => h.switch === num);
+        const downLinks = (this.topo.down_links || [])
+          .filter(l => l.src === num || l.dst === num)
+          .map(l => `s${l.src}-s${l.dst}`);
+        const attachedHost = (this.topo.hosts || []).find(h => h.switch === num);
         return {
-          type: 'switch', typeLabel: 'Switch OVS', name: id,
-          neighbors, host: attachedHost ? attachedHost.id : 'Ninguno',
-          ports: neighbors.length + (attachedHost ? 1 : 0)
+          type: 'switch', typeLabel: 'Switch OVS', name: id, isDown,
+          neighbors, downLinks,
+          host: isDown ? `h${num} (aislado)` : (attachedHost ? attachedHost.id : `h${num}`),
+          ports: isDown ? 0 : (neighbors.length + 1)
         };
       }
       return null;
@@ -366,7 +378,7 @@ Vue.createApp({
       const downLk = (this.topo.down_links || []).length;
       const color = (downSw === 0 && downLk === 0 && this.connected) ? '#4ade80' : '#fbbf24';
       this.nocMsg = '<span style="color:' + color + ';font-weight:700;">Auditoría rápida:</span> API Flask ' + (this.connected ? 'OK' : 'OFF') +
-        ' · Switches activos: <b>' + swOk + '/14</b> · Enlaces caídos: <b>' + downLk + '</b>.';
+        ' · Switches activos: <b>' + swOk + '/14</b> · Nodos caídos: <b>' + downSw + '</b> · Enlaces caídos: <b>' + downLk + '</b>.';
     },
     pct(x) { return Math.round((Number(x) || 0) * 100) + '%'; },
     shortTime(ts) {
@@ -410,7 +422,7 @@ Vue.createApp({
     },
     draw() {
       const els = [];
-      this.topo.switches.forEach(s => els.push({ data: { id: 's' + s, label: 's' + s, type: 'switch' } }));
+      Array.from({length: 14}, (_, i) => i + 1).forEach(s => els.push({ data: { id: 's' + s, label: 's' + s, type: 'switch' } }));
       this.allLinks.forEach(l => els.push({
         data: { id: `e${l.src}-${l.dst}`, source: 's' + l.src, target: 's' + l.dst, color: '#22c55e', w: 2, lbl: '' },
         classes: 'net'
@@ -452,7 +464,7 @@ Vue.createApp({
         cy.add({ data: { id: 'l' + h.id, source: h.id, target: 's' + h.switch }, classes: 'hostl' });
       });
       cy.add({ data: { id: 'ctrl', label: 'Ryu\n' + this.topo.controller.ip, type: 'ctrl' }, position: { x: cx, y: bb.y1 - 160 } });
-      this.topo.switches.forEach(s => cy.add({ data: { id: 'c' + s, source: 'ctrl', target: 's' + s }, classes: 'ctrl' }));
+      Array.from({length: 14}, (_, i) => i + 1).forEach(s => cy.add({ data: { id: 'c' + s, source: 'ctrl', target: 's' + s }, classes: 'ctrl' }));
       cy.on('tap', 'edge.net', e => this.showMapPopup(e));
       cy.on('tap', 'node', e => this.showMapPopup(e));
       cy.on('tap', e => { if (e.target === cy) this.popup.visible = false; });
@@ -461,6 +473,22 @@ Vue.createApp({
       cy.fit(undefined, 30);
     },
     updateEdges() {
+      if (cy) {
+        const activeSw = new Set((this.topo.switches || []).map(Number));
+        const downSet = new Set((this.topo.down_switches || []).map(Number));
+        for (let i = 1; i <= 14; i++) {
+          if (!activeSw.has(i)) downSet.add(i);
+        }
+        cy.nodes().forEach(n => {
+          const id = n.id();
+          if (/^s[0-9]+$/.test(id)) {
+            const num = Number(id.slice(1));
+            const isD = downSet.has(num);
+            n.toggleClass('down', isD);
+            cy.$id('c' + num).toggleClass('down', isD);
+          }
+        });
+      }
       this.allLinks.forEach(l => {
         const id = `e${l.src}-${l.dst}`;
         let e = cy.$id(id);

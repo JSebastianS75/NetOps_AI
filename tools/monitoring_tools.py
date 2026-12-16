@@ -8,13 +8,22 @@ from topology_tools import get_network_topology, FLASK_URL
 UTIL_WARN = float(os.getenv("UTIL_WARN_THRESHOLD", "0.70"))
 
 def get_network_metrics(util_threshold: float = UTIL_WARN) -> dict:
-    ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    ts = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
     ctrl = get_controller_status()
     topo = get_network_topology()
     alerts = []
 
-    if ctrl["status"] != "healthy":
-        alerts.append(f"Controlador Ryu en estado {ctrl['status']} (switches: {ctrl['switch_count']}/14)")
+    down_sw = topo.get("down_switches") or [f"s{d}" for d in ctrl.get("missing_dpids", [])]
+    down_lk = topo.get("down_links") or []
+
+    if down_sw:
+        alerts.append(f"Nodo(s) caído(s): {', '.join(down_sw)} (switches activos: {ctrl['switch_count']}/14)")
+    if down_lk:
+        alerts.append(f"Enlace(s) caído(s): {', '.join(down_lk)}")
+    if ctrl["status"] == "unreachable":
+        alerts.append(f"Controlador Ryu inaccesible en {RYU_URL}")
+    elif ctrl["status"] != "healthy" and not down_sw and not down_lk:
+        alerts.append(f"Controlador Ryu en estado {ctrl['status']} (enlaces dirigidos LLDP: {ctrl['lldp_directed_links']}/42)")
     if topo.get("status") != "ok":
         alerts.append(f"Backend Flask inaccesible en {FLASK_URL}")
 
@@ -52,7 +61,9 @@ def get_network_metrics(util_threshold: float = UTIL_WARN) -> dict:
         "active_algorithm": topo.get("active_algorithm"),
         "controller_status": ctrl["status"],
         "switches_online": ctrl["switch_count"],
+        "down_switches": down_sw,
         "links_discovered": topo.get("link_count", 0),
+        "down_links": down_lk,
         "util_threshold": util_threshold,
         "congested_links": congested,
         "predicted_congested_links": predicted_high,

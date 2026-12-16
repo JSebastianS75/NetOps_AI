@@ -1,21 +1,23 @@
-# Credenciales y variables de entorno reales (permitir plantillas .example.env)
+# Credenciales y variables de entorno reales
 .env
 *.env
-!**/*.example.env
+!*.example.env
+config/*.env
+!config/*.example.env
 
-# Caché y entornos virtuales de Python
+# Cache y entornos de Python
 __pycache__/
 *.py[cod]
 *$py.class
 .venv/
 venv/
 
-# Datasets pesados y archivos temporales de ejecución
+# Datasets pesados y archivos temporales
 *.csv
 logs/cron.log
 logs/monitor_state.json
 
-# Archivos de sistema y editores
+# Sistema y editores
 .DS_Store
 *.swp
 *~

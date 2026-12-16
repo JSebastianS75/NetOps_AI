@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Monitoreo cada 5 min con deduplicación y alertas proactivas a Telegram."""
-import argparse, hashlib, http.client, json, os, socket, ssl, sys, time, urllib.parse
+import argparse, fcntl, hashlib, http.client, json, os, socket, ssl, sys, time, urllib.parse
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -76,6 +76,8 @@ def main():
     args = p.parse_args()
 
     BASE_DIR.joinpath("logs").mkdir(parents=True, exist_ok=True)
+    _lk = open("/tmp/netops_monitor.lock", "w")
+    fcntl.flock(_lk, fcntl.LOCK_EX)
     metrics = get_network_metrics()
     now = time.time()
     ts = metrics["timestamp"]
