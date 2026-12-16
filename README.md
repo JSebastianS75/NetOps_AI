@@ -17,7 +17,7 @@ Plataforma de administración y operación de red **L1/L2** basada en **Hermes A
 | **`SDN-MININET`** | `192.168.56.102` | Emulación NSFNET en Mininet (`base_sdn_kdn/nsfnet.py`): 14 switches Open vSwitch, 14 hosts (`10.0.0.1`–`10.0.0.14`) y 21 enlaces con ancho de banda y retardo diferenciados. |
 | **`SDN-RYU`** | `192.168.56.103` | Controlador OpenFlow 1.3 en Docker (`ryu-controller`) ejecutando `ryu.app.ofctl_rest` y `ryu.app.rest_topology` (`:8080`). |
 
-~~text
+```text
 [Administrador en Telegram]
         |  HTTPS (Consultas L1, alertas proactivas y aprobaciones L2)
         v
@@ -28,7 +28,7 @@ Plataforma de administración y operación de red **L1/L2** basada en **Hermes A
         |  API REST (/stats/* y /v1.0/topology/*)
         v
 [Controlador Ryu OpenFlow 1.3 :8080] <---> [Mininet NSFNET (14 OVS, 21 enlaces)]
-~~
+```
 
 ### Decisión de diseño: Google Gemini API frente a Ollama local
 Siguiendo el criterio de optimización de hardware del enunciado, **Hermes Agent** se conectó al endpoint nativo de **Google Gemini API** (`provider: gemini`, `https://generativelanguage.googleapis.com/v1beta`, `gemini-2.5-flash` / `gemini-flash-latest`) en lugar de cargar un modelo cuantizado local de 5–6 GB en Ollama. Esto evita saturar la RAM (`3.3 GiB`) y CPU de `SDN-APP` donde conviven Flask y el predictor ML, manteniendo el aislamiento en Docker, el *tool calling* determinista y la memoria persistente en JSONL.
@@ -45,7 +45,7 @@ Siguiendo el criterio de optimización de hardware del enunciado, **Hermes Agent
 
 ## 3. Estructura del repositorio
 
-~~text
+```text
 NetOps_AI/
 ├── base_sdn_kdn/
 │   ├── server.py                # API REST Flask, sincronizacion OpenFlow, ML y alertas
@@ -75,7 +75,7 @@ NetOps_AI/
 ├── docs/
 │   └── 06_pruebas_y_evidencias.md  # Matriz de pruebas verificadas (T01-T16)
 └── docker-compose.yml           # Definicion declarativa del servicio hermes-netops
-~~
+```
 
 ## 4. Enrutamiento inteligente con Machine Learning
 
@@ -105,14 +105,14 @@ Random Forest obtuvo menor MSE y RMSE que las referencias en los cuatro subconju
 3. **`SDN-APP` (`192.168.56.101`):** copiar `config/settings.example.env` a `~/.hermes/.env` (`chmod 600`), completar `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USERS` y `TELEGRAM_HOME_CHANNEL`, e instalar `base_sdn_kdn/requirements_entorno.txt`.
 4. **Arrancar backend, agente y cron en `SDN-APP`:**
 
-~~bash
+```bash
 cd ~/NetOps_AI/base_sdn_kdn && KDN_RECORD_DATASET=0 python3 server.py
 bash ~/NetOps_AI/scripts/start_hermes.sh
-~~
+```
 
-~~text
+```text
 */5 * * * * /usr/bin/python3 /home/juanss/NetOps_AI/scripts/monitor.py >> /home/juanss/NetOps_AI/logs/cron.log 2>&1
-~~
+```
 
 5. **Validación y evidencias:** consola web en `http://192.168.56.101:5000`, matriz `T01`–`T16` en [`docs/06_pruebas_y_evidencias.md`](docs/06_pruebas_y_evidencias.md), scripts de prueba en `tests/` (`desactivar_nodo.sh`, `trafico_alto.sh`, `activar_todo.sh`, etc.) y registros reales en `logs/audit.jsonl` y `logs/monitor.jsonl`.
 
