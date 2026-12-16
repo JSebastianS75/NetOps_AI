@@ -85,6 +85,12 @@ def build_graph(algo):
 
 
 def install(algo, full=False):
+    try:
+        pm_now = port_map()
+        if pm_now:
+            state["ports"] = pm_now
+    except Exception:
+        pass
     with lock:
         state["installing"] = True
         G = build_graph(algo)
@@ -259,6 +265,37 @@ def model_metrics():
 def index():
     return send_from_directory("static", "index.html")
 
+
+
+@app.route("/api/ping")
+def api_ping():
+    import subprocess, json
+    src = int(request.args.get("src", 1))
+    dst = int(request.args.get("dst", 14))
+    res = subprocess.run(
+        ["python3", "/home/juanss/NetOps_AI/tools/connectivity_tools.py", "--mode", "ping", "--src", str(src), "--dst", str(dst)],
+        capture_output=True, text=True, timeout=15
+    )
+    try:
+        data = json.loads(res.stdout)
+        dp = data.get("dataplane_ping") or {}
+        ok = bool(dp.get("ping_ok") if dp.get("executed") else data.get("connectivity_ok"))
+        fwd = " → ".join(data.get("forward_path", []))
+        rev = " → ".join(data.get("reverse_path", []))
+        return jsonify({
+            "ok": ok, "src": src, "dst": dst,
+            "rtt_ms": dp.get("avg_rtt_ms"),
+            "dataplane": bool(dp.get("executed")),
+            "detail": f"Ida: {fwd} | Vuelta: {rev}" if fwd else ""
+        })
+    except Exception as e:
+        return jsonify({"ok": False, "src": src, "dst": dst, "detail": str(e)})
+
+@app.route("/api/recalculate", methods=["POST"])
+def api_recalculate():
+    with lock:
+        state["last_install"] = 0
+    return jsonify({"ok": True, "algo": state["algo"]})
 
 if __name__ == "__main__":
     state["pm"] = port_map()

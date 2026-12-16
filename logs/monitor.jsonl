@@ -25,3 +25,81 @@
 {"timestamp": "2026-12-15T19:05:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
 {"timestamp": "2026-12-15T19:10:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
 {"timestamp": "2026-12-15T19:15:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T19:20:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T19:25:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T19:30:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T19:35:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T19:40:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T19:45:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T19:50:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T19:55:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:00:03+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:05:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:10:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:15:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:20:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:25:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:30:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:35:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:40:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:45:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:50:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T20:55:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T21:00:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T21:05:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T21:10:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T21:15:01+00:00", "health": "anomaly_detected", "action": "alert_sent", "alerts": ["Controlador Ryu en estado degraded (switches: 14/14)"], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-15T21:20:01+00:00", "health": "anomaly_detected", "action": "alert_sent", "alerts": ["Controlador Ryu en estado degraded (switches: 13/14)"], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-15T21:25:01+00:00", "health": "normal", "action": "recovery_sent", "alerts": [], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-15T21:30:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T21:35:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T21:40:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T21:45:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T21:50:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T21:55:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:00:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:05:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:10:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:15:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:20:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:25:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:30:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:35:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:40:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:45:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:50:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T22:55:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:00:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:05:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:10:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:15:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:20:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:25:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:30:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:35:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:40:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:45:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:50:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-15T23:55:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:00:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:05:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:10:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:15:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:20:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:25:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:30:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:35:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:40:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:45:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:50:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T00:55:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T01:00:02+00:00", "health": "anomaly_detected", "action": "alert_sent", "alerts": ["Controlador Ryu en estado degraded (switches: 14/14)"], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-16T01:05:02+00:00", "health": "anomaly_detected", "action": "alert_suppressed_duplicate", "alerts": ["Controlador Ryu en estado degraded (switches: 14/14)"], "telegram": null}
+{"timestamp": "2026-12-16T01:10:01+00:00", "health": "anomaly_detected", "action": "alert_sent", "alerts": ["Controlador Ryu en estado degraded (switches: 13/14)"], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-16T01:15:02+00:00", "health": "anomaly_detected", "action": "alert_sent", "alerts": ["Controlador Ryu en estado degraded (switches: 14/14)"], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-16T01:20:01+00:00", "health": "normal", "action": "recovery_sent", "alerts": [], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-16T01:25:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T01:30:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T01:35:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T01:40:01+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16T01:45:02+00:00", "health": "normal", "action": "none", "alerts": [], "telegram": null}
