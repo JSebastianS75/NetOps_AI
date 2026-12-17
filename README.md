@@ -6,7 +6,7 @@
 **Microproyecto:** 2026-2 · Opción 1 — NetOps AI  
 **Docente:** Javier Alexander Hurtado Guaca  
 **Autor:** Juan Sebastian Sánchez Contreras  
-**Documentación:** v1.3 · Diciembre de 2026
+**Documentación:** v1.4 · Diciembre de 2026
 
 ---
 
@@ -254,7 +254,7 @@ NetOps_AI/
 └── docker-compose.yml             # Definición del contenedor Hermes
 ~~~
 
-Los datos de ejecución, credenciales y registros locales pueden estar excluidos del control de versiones. La presencia de una ruta en este árbol no implica que los registros generados durante una ejecución estén incluidos en GitHub.
+Los datos de ejecución, credenciales y registros locales pueden estar excluidos del control de versiones. La presencia de una ruta en este árbol no implica que los registros generados durante una ejecución estén incluidos en GitHub.\n\n**Nota sobre los scripts de pruebas:** `desactivar_enlace.sh`, `activar_enlace.sh` y `estado_fallas.sh` importan `tests/_nsfnet_map.py`, pero ese archivo auxiliar no está incluido en esta versión pública del repositorio. Por tanto, esos tres scripts no son reproducibles desde una clonación limpia hasta que se incorpore el auxiliar correcto o se adapte su implementación. No se debe asumir que basta con copiar los scripts.
 
 ---
 
@@ -414,7 +414,7 @@ En una prueba reportada y ejecutada el **17 de diciembre de 2026**, se recorrió
 | Verificación | El reporte indicó openflow_rules_verified: true y connectivity_ok: true |
 | Plano de datos | Se informó 0 % de paquetes perdidos en los pings de ida y retorno desde Mininet |
 
-La matriz ampliada de escenarios está en **docs/06_pruebas_y_evidencias.md**. Los resultados corresponden a las condiciones de esa ejecución y pueden variar con el tráfico, el estado de los enlaces y las métricas.
+La matriz ampliada de escenarios está en **docs/06_pruebas_y_evidencias.md**. Algunas pruebas documentadas corresponden a ejecuciones realizadas en el laboratorio y no a una ejecución automatizada desde una clonación limpia; en particular, los scripts de fallos de enlace dependen del auxiliar señalado arriba. Los resultados corresponden a las condiciones de esa ejecución y pueden variar con el tráfico, el estado de los enlaces y las métricas.
 
 ---
 
