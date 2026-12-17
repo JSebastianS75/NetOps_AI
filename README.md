@@ -187,7 +187,7 @@ Cuando detecta cambios de estado, el backend puede recalcular rutas para mantene
 
 ### Monitor programado con cron
 
-scripts/monitor.py se ejecuta mediante **cron del sistema operativo** de forma independiente cada **5 minutos**. Esto cumple la periodicidad de supervisión documentada, pero **no es el cron nativo de Hermes Agent** mencionado como ejemplo/requisito técnico en el PDF del microproyecto; esa diferencia debe declararse en la sustentación o resolverse implementando y demostrando el programador nativo de Hermes. Consulta las herramientas de monitoreo, compara la utilización con el umbral configurado y gestiona alertas de Telegram.
+scripts/monitor.py se ejecuta mediante el **programador nativo de Hermes Agent (Hermes Cron)** cada **5 minutos**, en modo `--no-agent`. El trabajo programado invoca un script auxiliar que ejecuta el monitor dentro del contenedor Hermes. El script consulta las herramientas de monitoreo, compara la utilización con el umbral configurado y gestiona directamente las alertas de Telegram. El cron de Hermes coordina la ejecución periódica; el envío de alertas lo realiza `scripts/monitor.py` cuando detecta una condición que requiere notificación.
 
 - Umbral predeterminado: **0.70 (70 %)**.
 - Considera utilización observada y predicción de utilización.
@@ -353,17 +353,44 @@ Iniciar Hermes:
 bash ~/NetOps_AI/scripts/start_hermes.sh
 ~~~
 
-El lanzador utiliza Docker con red del host y monta el repositorio en /opt/NetOps_AI y los datos de Hermes en /opt/data.
+El lanzador utiliza Docker con red del host y monta el repositorio en /opt/NetOps_AI y los datos de Hermes e### 9.5. Programar el monitor con Hermes Cron
 
-### 9.5. Programar el monitor
+El monitor se programa en el **cron nativo de Hermes**, no en el crontab del sistema operativo. Con el contenedor `hermes-netops` en ejecución y el repositorio montado en `/opt/NetOps_AI`, crear el script auxiliar dentro del directorio persistente de scripts de Hermes:
 
-En SDN-APP, registrar el monitor en el crontab del usuario que ejecuta el proyecto. Ejemplo:
-
-~~~cron
-*/5 * * * * /usr/bin/python3 /home/juanss/NetOps_AI/scripts/monitor.py >> /home/juanss/NetOps_AI/logs/cron.log 2>&1
+~~~bash
+sudo docker exec hermes-netops sh -lc '
+mkdir -p /opt/data/scripts
+cat > /opt/data/scripts/netops_monitor.sh << "EOF"
+#!/bin/sh
+cd /opt/NetOps_AI
+exec python3 /opt/NetOps_AI/scripts/monitor.py
+EOF
+chmod 755 /opt/data/scripts/netops_monitor.sh
+'
 ~~~
 
-Ajustar las rutas absolutas si el usuario o directorio de instalación son diferentes.
+Crear la tarea nativa para ejecutarla cada cinco minutos:
+
+~~~bash
+sudo docker exec hermes-netops sh -lc '
+hermes cron create \
+  --name "NetOps AI - Monitor NSFNET" \
+  --script netops_monitor.sh \
+  --no-agent \
+  --timezone America/Bogota \
+  "*/5 * * * *"
+'
+~~~
+
+Comprobar el estado y el historial:
+
+~~~bash
+sudo docker exec hermes-netops sh -lc 'hermes cron list'
+sudo docker exec hermes-netops sh -lc 'hermes cron status'
+sudo docker exec hermes-netops sh -lc 'hermes cron runs 7081364e06c7'
+~~~
+
+El identificador mostrado corresponde al trabajo de la instancia del laboratorio; al crear una tarea nueva, usar el ID que devuelva Hermes. El script de monitoreo envía alertas a Telegram cuando detecta una condición que lo requiere; una ejecución saludable puede finalizar sin enviar mensajes. Para probar el canal de Telegram de forma controlada, ejecutar manualmente `python3 ~/NetOps_AI/scripts/monitor.py --test-alert` en SDN-APP.on diferentes.
 
 ---
 
