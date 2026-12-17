@@ -187,7 +187,7 @@ Cuando detecta cambios de estado, el backend puede recalcular rutas para mantene
 
 ### Monitor programado con cron
 
-scripts/monitor.py se ejecuta de forma independiente cada **5 minutos**. Consulta las herramientas de monitoreo, compara la utilización con el umbral configurado y gestiona alertas de Telegram.
+scripts/monitor.py se ejecuta mediante **cron del sistema operativo** de forma independiente cada **5 minutos**. Esto cumple la periodicidad de supervisión documentada, pero **no es el cron nativo de Hermes Agent** mencionado como ejemplo/requisito técnico en el PDF del microproyecto; esa diferencia debe declararse en la sustentación o resolverse implementando y demostrando el programador nativo de Hermes. Consulta las herramientas de monitoreo, compara la utilización con el umbral configurado y gestiona alertas de Telegram.
 
 - Umbral predeterminado: **0.70 (70 %)**.
 - Considera utilización observada y predicción de utilización.
