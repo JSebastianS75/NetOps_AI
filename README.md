@@ -387,10 +387,10 @@ Comprobar el estado y el historial:
 ~~~bash
 sudo docker exec hermes-netops sh -lc 'hermes cron list'
 sudo docker exec hermes-netops sh -lc 'hermes cron status'
-sudo docker exec hermes-netops sh -lc 'hermes cron runs 7081364e06c7'
+sudo docker exec hermes-netops sh -lc 'hermes cron runs <JOB_ID>'
 ~~~
 
-El identificador mostrado corresponde al trabajo de la instancia del laboratorio; al crear una tarea nueva, usar el ID que devuelva Hermes. El script de monitoreo envía alertas a Telegram cuando detecta una condición que lo requiere; una ejecución saludable puede finalizar sin enviar mensajes. Para probar el canal de Telegram de forma controlada, ejecutar manualmente `python3 ~/NetOps_AI/scripts/monitor.py --test-alert` en SDN-APP.on diferentes.
+Sustituir `<JOB_ID>` por el identificador devuelto al crear la tarea. En el laboratorio actual, el ID es `7081364e06c7`. El script de monitoreo envía alertas a Telegram cuando detecta una condición que lo requiere; una ejecución saludable puede finalizar sin enviar mensajes. Para probar el canal de Telegram de forma controlada, ejecutar manualmente `python3 ~/NetOps_AI/scripts/monitor.py --test-alert` en SDN-APP.
 
 ---
 
