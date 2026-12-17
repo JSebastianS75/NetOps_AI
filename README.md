@@ -402,7 +402,7 @@ Estas pruebas demuestran **detección de cambios físicos, recálculo de rutas y
 
 ### Evidencia funcional obtenida en el laboratorio
 
-En una prueba reportada y ejecutada el **17 de diciembre de 2026**, se recorrió el escenario entre h1 y h14:
+En una prueba de remediación reportada en el laboratorio, se recorrió el escenario entre h1 y h14:
 
 | Etapa | Resultado observado |
 |---|---|
