@@ -353,44 +353,30 @@ Iniciar Hermes:
 bash ~/NetOps_AI/scripts/start_hermes.sh
 ~~~
 
-El lanzador utiliza Docker con red del host y monta el repositorio en /opt/NetOps_AI y los datos de Hermes e### 9.5. Programar el monitor con Hermes Cron
+El lanzador inicia el contenedor `hermes-netops` con red del host y monta el repositorio en `/opt/NetOps_AI` y el directorio privado de Hermes en `/opt/data`. El contenedor debe permanecer activo para atender Telegram y ejecutar sus tareas programadas.
 
-El monitor se programa en el **cron nativo de Hermes**, no en el crontab del sistema operativo. Con el contenedor `hermes-netops` en ejecución y el repositorio montado en `/opt/NetOps_AI`, crear el script auxiliar dentro del directorio persistente de scripts de Hermes:
+### 9.5. Programar el monitor con Hermes Cron
 
-~~~bash
-sudo docker exec hermes-netops sh -lc '
-mkdir -p /opt/data/scripts
-cat > /opt/data/scripts/netops_monitor.sh << "EOF"
-#!/bin/sh
-cd /opt/NetOps_AI
-exec python3 /opt/NetOps_AI/scripts/monitor.py
-EOF
-chmod 755 /opt/data/scripts/netops_monitor.sh
-'
-~~~
+La tarea periódica se administra mediante el **cron nativo de Hermes Agent**, no mediante el crontab del sistema operativo. En la configuración validada de este laboratorio, el trabajo tiene estas características:
 
-Crear la tarea nativa para ejecutarla cada cinco minutos:
+- Nombre: `NetOps AI - Monitor NSFNET`.
+- Identificador actual: `7081364e06c7` (puede cambiar al recrear la tarea).
+- Frecuencia: cada cinco minutos (`*/5 * * * *`).
+- Zona horaria: `America/Bogota`.
+- Skill habilitada: `netops-sdn`.
+- Monitor de eventos: `netops_event_monitor.py`, ubicado en `/opt/data/scripts/`.
+- Entrega: Telegram cuando el agente produce una notificación.
 
-~~~bash
-sudo docker exec hermes-netops sh -lc '
-hermes cron create \
-  --name "NetOps AI - Monitor NSFNET" \
-  --script netops_monitor.sh \
-  --no-agent \
-  --timezone America/Bogota \
-  "*/5 * * * *"
-'
-~~~
-
-Comprobar el estado y el historial:
+Consultar la configuración y el historial desde SDN-APP:
 
 ~~~bash
 sudo docker exec hermes-netops sh -lc 'hermes cron list'
-sudo docker exec hermes-netops sh -lc 'hermes cron status'
-sudo docker exec hermes-netops sh -lc 'hermes cron runs <JOB_ID>'
+sudo docker exec hermes-netops sh -lc 'hermes cron runs 7081364e06c7'
 ~~~
 
-Sustituir `<JOB_ID>` por el identificador devuelto al crear la tarea. En el laboratorio actual, el ID es `7081364e06c7`. El script de monitoreo envía alertas a Telegram cuando detecta una condición que lo requiere; una ejecución saludable puede finalizar sin enviar mensajes. Para probar el canal de Telegram de forma controlada, ejecutar manualmente `python3 ~/NetOps_AI/scripts/monitor.py --test-alert` en SDN-APP.
+El monitor de eventos consulta las métricas y emite una salida estructurada del estado de la red. Hermes utiliza los cambios relevantes de esa salida para ejecutar el flujo del agente. Una ejecución sin cambios puede terminar sin enviar un mensaje. El monitor auxiliar actual no debe confundirse con el script histórico `scripts/monitor.py`, que se utilizó en una configuración anterior del cron.
+
+La detección de anomalías y el envío de alertas también dejan trazabilidad en `logs/monitor.jsonl`. La prueba de una alerta debe documentarse con el evento registrado y el mensaje realmente recibido en Telegram; no se debe inferir el origen de una notificación únicamente por coincidir temporalmente con una ejecución del cron.
 
 ---
 
@@ -463,6 +449,23 @@ En una prueba de remediación reportada en el laboratorio, se recorrió el escen
 | Plano de datos | La evidencia de ping debe provenir de una ejecución real en Mininet; si SSH/ping no se ejecuta, el resultado se informa como no verificado. |
 
 La matriz ampliada de escenarios está en **docs/06_pruebas_y_evidencias.md**. Algunas pruebas documentadas corresponden a ejecuciones realizadas en el laboratorio y no a una ejecución automatizada desde una clonación limpia; en particular, los scripts de fallos de enlace dependen del auxiliar señalado arriba. Los resultados corresponden a las condiciones de esa ejecución y pueden variar con el tráfico, el estado de los enlaces y las métricas.
+
+### Prueba adicional de falla, aprobación y dataplane (h1 → h6)
+
+En una prueba posterior, se desactivó el enlace `s3-s6` desde Mininet. NetOps AI detectó la anomalía, envió una alerta a Telegram y reportó la recuperación cuando el enlace volvió a activarse. Hermes realizó un diagnóstico multi-fuente, evaluó las políticas y solicitó aprobación humana antes de aplicar el cambio.
+
+Tras la aprobación explícita del administrador, Hermes aplicó el algoritmo `ml` para el par `h1 → h6`. La herramienta reportó `executed: true`, ruta `s1 → s3 → s6`, 19 reglas OpenFlow actualizadas y `openflow_rules_verified: true`. Su verificación automatizada informó `connectivity_ok: false`, porque no ejecutó una comprobación efectiva del dataplane en ese flujo.
+
+La conectividad de extremo a extremo se comprobó después directamente desde la consola de Mininet:
+
+~~~text
+mininet> h1 ping -c 5 h6
+5 packets transmitted, 5 received, 0% packet loss
+rtt min/avg/max/mdev = 42.970/47.846/57.497/5.000 ms
+~~~
+
+Esta prueba confirma conectividad real entre `h1` y `h6` después de aplicar ML. La comprobación manual no debe presentarse como si el campo automatizado `connectivity_ok` hubiera cambiado a `true`. La prueba corresponde a `h1 → h6` y no reemplaza la validación independiente de `h1 → h14`.
+
 
 ---
 
