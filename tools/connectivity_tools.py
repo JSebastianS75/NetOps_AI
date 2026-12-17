@@ -99,7 +99,10 @@ def test_connectivity(src: int, dst: int) -> dict:
                  "output": dp_ping.get("lines", [])[-2:] if dp_ping["executed"] else [],
                  "note": dp_ping.get("note", "")}
 
-    ok = fwd_verified and rev_verified and (dataplane["ping_ok"] is not False)
+    control_plane_ok = fwd_verified and rev_verified
+    dataplane_ok = dataplane["ping_ok"] if dataplane["executed"] else None
+    # No declarar conectividad extremo a extremo si no se ejecuto un ping real.
+    connectivity_ok = bool(control_plane_ok and dataplane_ok is True)
     return {
         "tool": "test_connectivity",
         "timestamp": ts,
@@ -108,9 +111,10 @@ def test_connectivity(src: int, dst: int) -> dict:
         "algorithm": pdata.get("algo"),
         "forward_path": [f"s{x}" for x in fwd_path],
         "reverse_path": [f"s{x}" for x in rev_path],
-        "openflow_rules_verified": fwd_verified and rev_verified,
+        "openflow_rules_verified": control_plane_ok,
+        "control_plane_ok": control_plane_ok,
         "dataplane_ping": dataplane,
-        "connectivity_ok": ok,
+        "connectivity_ok": connectivity_ok,
     }
 
 
