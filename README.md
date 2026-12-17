@@ -378,7 +378,7 @@ python3 ~/NetOps_AI/tools/controller_tools.py --pretty
 python3 ~/NetOps_AI/tools/topology_tools.py --pretty
 python3 ~/NetOps_AI/tools/monitoring_tools.py --pretty
 python3 ~/NetOps_AI/tools/connectivity_tools.py --src 1 --dst 14 --pretty
-python3 ~/NetOps_AI/tools/routing_tools.py current --src 1 --dst 14 --pretty
+python3 ~/NetOps_AI/tools/routing_tools.py current --src 1 --dst 14
 ~~~
 
 En SDN-MININET, desde la consola mininet>:
