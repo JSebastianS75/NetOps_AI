@@ -432,8 +432,8 @@ En una prueba de remediación reportada en el laboratorio, se recorrió el escen
 | Propuesta | Alternativa bw; ruta s1 → s3 → s6 → s14 |
 | Rechazo sin --approved | executed: false, status: blocked_pending_approval; se mantuvo ML y la ruta original |
 | Autorización explícita | La herramienta aplicó bw; el reporte indicó 23 reglas de flujo actualizadas |
-| Verificación | El reporte indicó openflow_rules_verified: true y connectivity_ok: true |
-| Plano de datos | Se informó 0 % de paquetes perdidos en los pings de ida y retorno desde Mininet |
+| Verificación de control | Se reportó openflow_rules_verified: true; esto acredita reglas OpenFlow, no por sí solo tráfico extremo a extremo. |
+| Plano de datos | La evidencia de ping debe provenir de una ejecución real en Mininet; si SSH/ping no se ejecuta, el resultado se informa como no verificado. |
 
 La matriz ampliada de escenarios está en **docs/06_pruebas_y_evidencias.md**. Algunas pruebas documentadas corresponden a ejecuciones realizadas en el laboratorio y no a una ejecución automatizada desde una clonación limpia; en particular, los scripts de fallos de enlace dependen del auxiliar señalado arriba. Los resultados corresponden a las condiciones de esa ejecución y pueden variar con el tráfico, el estado de los enlaces y las métricas.
 
@@ -454,7 +454,7 @@ Los registros son evidencia de ejecuciones anteriores, no una garantía de que l
 - **Secretos:** nunca subir .env, tokens de Telegram, claves de API, contraseñas ni datos privados al repositorio.
 - **Red de laboratorio:** Flask, Ryu REST y OpenFlow deben permanecer en una red controlada. No exponer las APIs de administración directamente a Internet.
 - **Autorización:** la Skill instruye al agente a esperar aprobación explícita. La bandera --approved no autentica por sí sola al usuario; la autorización conversacional y las restricciones de acceso del agente deben protegerse en la configuración de Hermes.
-- **Dataplane vs. control-plane:** openflow_rules_verified confirma la presencia de reglas consultadas en Ryu. La prueba de ping real requiere SSH hacia Mininet y ejecución dentro del host Mininet. Si no se ejecuta ping, debe informarse como verificación de plano de control, no como prueba de tráfico real.
+- **Dataplane vs. control-plane:** openflow_rules_verified confirma la presencia de reglas consultadas en Ryu. La prueba de ping real requiere SSH hacia Mininet y ejecución dentro del host Mininet. Si no se ejecuta ping, connectivity_ok queda en false y control_plane_ok permite identificar por separado la verificación de reglas.
 - **ARP:** si no está disponible la consulta directa en el host, la herramienta puede presentar el modelo ARP estático definido por la topología; debe identificarse como tal y no como una lectura dinámica.
 - **SSH:** la integración de conectividad utiliza SSH hacia Mininet. En un despliegue fuera del laboratorio deben configurarse claves, usuarios y validación de host de forma segura.
 - **Dependencias y datos:** algunos datos de entrenamiento y registros locales pueden no estar versionados. Para reproducir el entrenamiento se requiere disponer del dataset correspondiente y de dependencias compatibles.
