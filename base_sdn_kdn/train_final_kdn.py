@@ -1,7 +1,9 @@
 """Entrenamiento candidato KDN con corte cronologico y sesiones temporales.
-Ejecutar desde ~/Proyecto_KDN. No reemplaza el modelo que usa Flask.
+Por defecto usa el dataset versionado en datasets/ y guarda alli los candidatos.
+No reemplaza el modelo activo que utiliza Flask.
 """
 from pathlib import Path
+import os
 import json
 import joblib
 import numpy as np
@@ -15,9 +17,16 @@ FEATURES = [
     'util_ma5', 'tx_pkts', 'drops', 'bw', 'delay'
 ]
 MAX_GAP_SECONDS = 10.0
-DATASET = Path('dataset.csv')
-MODEL_OUT = Path('model_final_candidato.joblib')
-METRICS_OUT = Path('metrics_final_candidato.json')
+ROOT = Path(__file__).resolve().parents[1]
+DATASET = Path(os.getenv(
+    'NETOPS_DATASET', str(ROOT / 'datasets' / 'nsfnet_dataset_100815.csv')
+))
+MODEL_OUT = Path(os.getenv(
+    'NETOPS_MODEL_OUT', str(ROOT / 'datasets' / 'model_final_candidato.joblib')
+))
+METRICS_OUT = Path(os.getenv(
+    'NETOPS_METRICS_OUT', str(ROOT / 'datasets' / 'metrics_final_candidato.json')
+))
 
 
 def evaluate(y, prediction):
@@ -27,7 +36,7 @@ def evaluate(y, prediction):
 
 
 if not DATASET.is_file():
-    raise SystemExit(f'No se encontro {DATASET}. Ejecutar desde Proyecto_KDN.')
+    raise SystemExit(f'No se encontro el dataset: {DATASET}')
 df = pd.read_csv(DATASET, low_memory=False)
 required = ['ts', 'src', 'dst', 'util', 'tx_pkts', 'drops', 'bw', 'delay']
 missing = sorted(set(required) - set(df.columns))
@@ -108,6 +117,8 @@ for name, importance in sorted(zip(FEATURES, rf.feature_importances_),
     print(f'  {name}: {importance:.4f}')
 
 # Archivos nuevos: la GUI sigue leyendo model.joblib y metrics.json sin cambios.
+MODEL_OUT.parent.mkdir(parents=True, exist_ok=True)
+METRICS_OUT.parent.mkdir(parents=True, exist_ok=True)
 joblib.dump({'model': rf, 'features': FEATURES}, MODEL_OUT)
 with METRICS_OUT.open('w', encoding='utf-8') as file:
     json.dump(results, file, indent=2, ensure_ascii=False)
