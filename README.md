@@ -1,178 +1,475 @@
-# NetOps AI — Agente Inteligente para Gestión de Fallas y Monitoreo SDN
+# NetOps AI — Agente inteligente para monitoreo y remediación SDN
 
-* **Institución:** Universidad del Cauca — Facultad de Ingeniería Electrónica y Telecomunicaciones
-* **Programa:** Ingeniería Electrónica y Telecomunicaciones
-* **Asignatura:** Énfasis III – Aplicaciones y Servicios Telemáticos (`Microproyecto-2026-2`, Opción 1)
-* **Docente:** Javier Alexander Hurtado Guaca
-* **Autor:** Juan Sebastian Sánchez Contreras
-* **Entrega:** Diciembre de 2026 · **Versión:** `v1.2`
-
-**NetOps AI** incorpora una capa de administración y operación de red **L1/L2** basada en **Hermes Agent** con interfaz conversacional en **Telegram**, desplegada sobre la plataforma backbone **SDN/KDN OpenFlow 1.3 (NSFNET: 14 switches, 14 hosts, 21 enlaces)** del proyecto base.
-
-El agente no reemplaza el plano de control (**Ryu**), el cálculo de caminos (**Dijkstra**) ni el predictor de congestión (**Random Forest**): orquesta herramientas Python auditables para observar el estado real de la red, correlacionar fallas, emitir alertas proactivas y proponer cambios de enrutamiento bajo aprobación humana (*human-in-the-loop*).
+**Universidad del Cauca · Facultad de Ingeniería Electrónica y Telecomunicaciones**
+**Programa:** Ingeniería Electrónica y Telecomunicaciones
+**Asignatura:** Énfasis III — Aplicaciones y Servicios Telemáticos
+**Microproyecto:** 2026-2 · Opción 1 — NetOps AI
+**Docente:** Javier Alexander Hurtado Guaca
+**Autor:** Juan Sebastian Sánchez Contreras
+**Documentación:** v1.4 · Diciembre de 2026
 
 ---
 
-## 1. Arquitectura distribuida (3 Máquinas Virtuales)
+## 1. Descripción general
 
-| Máquina Virtual | IP | Componentes principales |
-| :--- | :--- | :--- |
-| **`SDN-APP`** | `192.168.56.101` | Backend Flask + predictor ML (`:5000`), consola web NOC, contenedor Docker `hermes-netops` (`nousresearch/hermes-agent:stable`) y cron cada 5 min (`scripts/monitor.py`). |
-| **`SDN-MININET`** | `192.168.56.102` | Emulación NSFNET en Mininet (`base_sdn_kdn/nsfnet.py`): 14 switches Open vSwitch, 14 hosts (`10.0.0.1`–`10.0.0.14`) y 21 enlaces con ancho de banda y retardo diferenciados. |
-| **`SDN-RYU`** | `192.168.56.103` | Controlador OpenFlow 1.3 en Docker (`ryu-controller`) ejecutando `ryu.app.ofctl_rest` y `ryu.app.rest_topology` (`:8080`). |
+**NetOps AI** es un prototipo de administración inteligente para supervisar, diagnosticar y asistir en la operación de una red SDN basada en la topología NSFNET. Integra **Hermes Agent** como agente conversacional, **Telegram** como canal de interacción, herramientas de operación escritas en **Python**, un controlador **Ryu/OpenFlow 1.3**, una red emulada con **Mininet/Open vSwitch** y un backend **Flask** que expone telemetría, rutas y servicios para la consola web NOC.
 
-```text
-[Administrador en Telegram]
-        |  HTTPS (Consultas L1, alertas proactivas y aprobaciones L2)
-        v
-[Hermes Agent · Docker en SDN-APP] <---> [Google Gemini API: gemini-3.5-flash-lite]
-        |  Ejecuta skills/tools Python + auditoria en logs/audit.jsonl
-        v
-[Backend Flask + Random Forest :5000] <---> [Consola Web NOC (Navegador)]
-        |  API REST (/stats/* y /v1.0/topology/*)
-        v
-[Controlador Ryu OpenFlow 1.3 :8080] <---> [Mininet NSFNET (14 OVS, 21 enlaces)]
-```
+El agente no sustituye al controlador SDN ni instala directamente protocolos de enrutamiento. Interpreta solicitudes y coordina herramientas Python que consultan el estado de la infraestructura y, cuando corresponde, solicitan al backend un cambio de política de rutas.
 
-### Decisión de diseño: Google Gemini API frente a Ollama local
+### Objetivos funcionales
 
-Siguiendo el criterio de optimización de hardware del microproyecto, **Hermes Agent** se integró con el endpoint nativo de **Google Gemini API** (`provider: gemini`, `base_url: https://generativelanguage.googleapis.com/v1beta`, modelo activo **`gemini-3.5-flash-lite`** con ventana de `1048576` tokens confirmada en `gateway.log`) en lugar de ejecutar un modelo cuantizado local de 5–6 GB en Ollama. Esto evita saturar la RAM (`3.3 GiB`) y CPU de `SDN-APP`, donde conviven Flask y el predictor ML.
-
-* **Nota de migración del modelo:** durante las pruebas se evaluó primero el alias `gemini-flash-latest` (que presentó errores `HTTP 503 service_unavailable` por demanda temporal) y luego `gemini-2.5-flash` (que devolvió `HTTP 404 NOT_FOUND` al dejar de estar disponible para claves nuevas). El despliegue actual opera fijado en **`gemini-3.5-flash-lite`**.
-* **Estabilidad del contenedor:** tanto `scripts/start_hermes.sh` como `docker-compose.yml` pasan `--env-file ~/.hermes/.env` (para que `GEMINI_API_KEY` y Telegram queden en el entorno del proceso) y ejecutan `sleep infinity` como comando principal para que `s6-overlay` mantenga vivo el gateway sin que `main-wrapper.sh` lo aborte mientras inicializa plugins y Telegram.
+- Supervisar el estado de la infraestructura SDN y detectar anomalías.
+- Consultar switches, enlaces, utilización, predicciones y descartes.
+- Diagnosticar conectividad entre hosts mediante herramientas de red y consultas OpenFlow.
+- Informar al operador por Telegram y emitir alertas proactivas.
+- Evaluar políticas de enrutamiento por saltos (hops), ancho de banda (bw) y predicción ML (ml).
+- Presentar propuestas de remediación y esperar autorización humana antes de solicitar cambios.
+- Verificar el resultado y conservar registros de monitoreo y auditoría.
 
 ---
 
-## 2. Cumplimiento de requerimientos (`Opción 1: NetOps AI`)
+## 2. Arquitectura distribuida
 
-| Requerimiento | Implementación en NetOps AI |
-| :--- | :--- |
-| **Administrador L1 y L2 por Telegram** | **L1:** vigilancia continua cada 2 s + cron cada 5 min, detección de fallas/congestión, diagnóstico multifuente, `ping`, `traceroute` y consulta ARP. **L2:** comparación de rutas (`hops`, `bw`, `ml`), cambio de política OpenFlow y verificación poscambio. |
-| **Entorno aislado** | Contenedor Docker `hermes-netops` (`scripts/start_hermes.sh`, `docker-compose.yml`), separación física en 3 VMs y ejecución SSH restringida hacia `SDN-MININET`. |
-| **Tools y Skills en Python** | 5 módulos en `tools/` gobernados por `skills/netops-sdn/SKILL.md` con salida JSON estructurada y marca de tiempo. |
-| **Cron nativo cada 5 minutos** | `crontab` ejecuta `scripts/monitor.py` cada 5 min con bloqueo `fcntl.flock`, deduplicación de alertas y notificaciones de anomalía/recuperación en Telegram. |
-| **Flujo proactivo y aprobación humana** | Ante caídas o saturación (`>= 70%`), alerta automática por Telegram; antes de modificar tablas OpenFlow, Hermes propone la ruta alternativa y exige confirmación explícita (*human-in-the-loop*). |
-| **Trazabilidad y evidencias** | Bitácoras persistentes en `logs/audit.jsonl` y `logs/monitor.jsonl`, además de la matriz de pruebas `T01`–`T16` en `docs/06_pruebas_y_evidencias.md`. |
+El laboratorio se distribuye en tres máquinas virtuales:
+
+| Máquina virtual | IP | Responsabilidad | Componentes |
+|---|---|---|---|
+| **SDN-APP** | 192.168.56.101 | Aplicación y administración | Backend Flask, modelo ML, consola web NOC, Hermes Agent en Docker, herramientas Python y cron |
+| **SDN-MININET** | 192.168.56.102 | Plano de datos emulado | Mininet, Open vSwitch, hosts y enlaces NSFNET |
+| **SDN-RYU** | 192.168.56.103 | Plano de control | Controlador Ryu, API REST OpenFlow y descubrimiento de topología |
+
+### Topología NSFNET
+
+- **14 switches** Open vSwitch: s1 a s14.
+- **14 hosts**: h1 a h14, con direcciones 10.0.0.1 a 10.0.0.14.
+- **21 enlaces** entre switches, con parámetros de ancho de banda y retardo.
+- Control de los switches mediante **OpenFlow 1.3**.
+
+### Vista lógica
+
+~~~text
+                Administrador / Operador
+                         |
+                    Telegram
+                         |
+                 Hermes Agent (Docker)
+                         |
+                 Skill: netops-sdn
+                         |
+               Herramientas Python
+             /          |           \
+     Diagnóstico    Monitoreo    Enrutamiento
+             \          |           /
+                  Backend Flask
+                  API REST :5000
+                         |
+                  Controlador Ryu
+                  REST :8080
+                  OpenFlow :6653
+                         |
+                 Open vSwitch / Mininet
+                    NSFNET 14/14/21
+                         |
+                    Hosts h1...h14
+
+        Navegador web <----> Consola NOC (Flask)
+~~~
+
+### Puertos y endpoints principales
+
+| Servicio | Dirección de referencia | Uso |
+|---|---|---|
+| Flask | http://192.168.56.101:5000 | Backend y consola web |
+| Ryu REST | http://192.168.56.103:8080 | Estadísticas OpenFlow y topología |
+| OpenFlow | 192.168.56.103:6653 | Conexión de switches con Ryu |
+| Switches | /stats/switches | Switches conectados |
+| Flujos | /stats/flow/{dpid} | Reglas instaladas |
+| Topología LLDP | /v1.0/topology/links | Enlaces descubiertos |
+| API de aplicación | /api/topology | Topología, métricas y algoritmo |
+| API de rutas | /api/path?src=1&dst=14 | Ruta entre hosts |
+| API de algoritmo | POST /api/algorithm | Cambio de política de enrutamiento |
+
+Las direcciones corresponden al laboratorio documentado. Si se cambian las IP de las VM, deben actualizarse las variables de entorno y la configuración de Mininet.
 
 ---
 
-## 3. Herramientas Python (`tools/`), Skill y flujo L1/L2
+## 3. Tecnologías
 
-Los 5 módulos de `tools/` separan estrictamente las operaciones de **solo lectura** (observabilidad y diagnóstico) de la **escritura protegida** (cambio de rutas):
+| Tecnología | Función |
+|---|---|
+| Python 3 | Backend, herramientas de operación, monitoreo e integración |
+| Ryu | Controlador SDN y API REST |
+| OpenFlow 1.3 | Protocolo entre controlador y switches |
+| Open vSwitch | Switches virtuales |
+| Mininet | Emulación de hosts, switches y enlaces |
+| Flask | API REST, lógica de rutas e integración de la consola |
+| Random Forest | Predicción de utilización de enlaces en modo ML |
+| Hermes Agent | Agente conversacional que coordina herramientas |
+| Telegram | Interacción con el agente y canal de alertas |
+| Docker | Ejecución aislada del agente Hermes |
+| Vue 3 / Cytoscape | Interfaz web y representación de la topología |
+| cron | Ejecución periódica del monitor |
 
-| Módulo | Permiso | Función principal |
-| :--- | :--- | :--- |
-| `tools/controller_tools.py` | Solo lectura | Verifica salud y latencia de Ryu (`:8080`), switches conectados (`14/14`, `missing_dpids`) y enlaces dirigidos descubiertos por LLDP (`42`). |
-| `tools/topology_tools.py` | Solo lectura | Consulta `/api/topology` en Flask (`:5000`): switches, hosts, enlaces con `bw`/`delay`/`util`/`pred`, nodos/enlaces caídos y algoritmo vigente. |
-| `tools/monitoring_tools.py` | Solo lectura | Cruza Ryu y Flask, evalúa carga observada y predicha frente al umbral del `70%` (`0.70`), suma descartes de puerto y genera alertas estructuradas. |
-| `tools/connectivity_tools.py` | Solo lectura | Audita reglas OpenFlow de ida y vuelta (`/stats/flow/{dpid}`), traza salto a salto (`traceroute`), consulta tabla ARP y ejecuta `ping` directo en Mininet cuando SSH está habilitado (`--mode ping \| traceroute \| arp \| all`). |
-| `tools/routing_tools.py` | Escritura protegida | Subcomandos `current` (ruta activa), `propose` (evalúa `hops`, `bw`, `ml` sin modificar la red) y `apply` (cambia algoritmo vía `POST /api/algorithm`, exige `--approved`, verifica reglas OpenFlow y registra en `logs/audit.jsonl`). |
+### Modelo de lenguaje y predictor ML
 
-Ante una consulta o alerta en Telegram, `skills/netops-sdn/SKILL.md` encadena: **`controller_tools` -> `monitoring_tools` -> `connectivity_tools` -> `routing_tools propose` -> confirmación del administrador -> `routing_tools apply` + verificación**.
+La configuración actual de Hermes utiliza la API de Google Gemini. Las credenciales se cargan desde el archivo privado ~/.hermes/.env y no deben almacenarse en el repositorio. El proveedor y el modelo dependen de la configuración efectiva de Hermes en el entorno desplegado.
+
+El modelo conversacional y el predictor Random Forest cumplen funciones diferentes: Hermes interpreta las solicitudes y coordina herramientas; Random Forest estima utilización de enlaces para el modo de enrutamiento ML.
 
 ---
 
-## 4. Estructura del repositorio
+## 4. Modos de enrutamiento
 
-```text
+El backend permite seleccionar tres políticas. El operador puede cambiar entre ellas desde la interfaz web o mediante la herramienta de enrutamiento del agente.
+
+| Modo | Criterio | Interpretación |
+|---|---|---|
+| **hops** | Número de saltos | Busca una ruta con menor cantidad de enlaces |
+| **bw** | Ancho de banda | Utiliza el ancho de banda como criterio de costo |
+| **ml** | Retardo y utilización predicha | Penaliza enlaces con mayor utilización observada o estimada |
+
+En el modo ML, la herramienta de rutas calcula el costo de enlace con el retardo y la utilización máxima entre la medida y la predicción, con un límite superior:
+
+~~~python
+cost = delay / (1 - min(max(pred, util), 0.95))
+~~~
+
+La ruta elegida depende de la topología y las métricas disponibles en el momento de la consulta. Dos políticas pueden seleccionar el mismo camino si ese camino tiene el menor costo para ambas; no se debe asumir que cada algoritmo producirá siempre una ruta distinta.
+
+---
+
+## 5. Hermes Agent, Skill y herramientas Python
+
+Hermes utiliza la Skill **netops-sdn**, definida en skills/netops-sdn/SKILL.md. La Skill establece el procedimiento operativo y dirige al agente hacia herramientas Python concretas. Las herramientas devuelven resultados estructurados, con estado y marca de tiempo.
+
+### Herramientas
+
+| Archivo | Tipo | Responsabilidad |
+|---|---|---|
+| tools/controller_tools.py | Solo lectura | Consulta Ryu, switches conectados, switches LLDP, enlaces dirigidos y latencia |
+| tools/topology_tools.py | Solo lectura | Consulta topología, hosts, switches, enlaces caídos y algoritmo activo |
+| tools/monitoring_tools.py | Solo lectura | Correlaciona Ryu y Flask, utilización observada/predicha, descartes y anomalías |
+| tools/connectivity_tools.py | Solo lectura | Verifica reglas OpenFlow, rutas, ping/traceroute en Mininet cuando SSH está disponible y ARP |
+| tools/routing_tools.py | Lectura y cambio controlado | Consulta ruta, propone alternativas y aplica un algoritmo cuando recibe --approved |
+
+### Flujo de diagnóstico
+
+1. Consultar el estado del controlador Ryu.
+2. Consultar topología y algoritmo activo.
+3. Consultar métricas, enlaces caídos, congestión y descartes.
+4. Verificar conectividad entre los hosts solicitados.
+5. Consultar la ruta actual y, si corresponde, evaluar alternativas.
+6. Presentar hallazgos diferenciando mediciones, predicciones y verificaciones del plano de control.
+
+### Flujo de propuesta y remediación
+
+1. **Diagnóstico:** se recopilan evidencias de la red.
+2. **Propuesta:** se evalúan hops, bw y ml.
+3. **Solicitud de autorización:** el agente presenta el cambio propuesto al operador.
+4. **Rechazo:** si no se concede autorización, la herramienta bloquea la operación y no solicita el cambio al backend.
+5. **Aprobación:** tras una confirmación explícita en la conversación, el agente ejecuta la herramienta con --approved.
+6. **Verificación:** se consulta la ruta resultante, las reglas OpenFlow y la conectividad.
+7. **Auditoría:** la operación se registra en logs/audit.jsonl.
+
+**Alcance de la autorización:** la Skill instruye al agente a esperar aprobación explícita. En el código Python, --approved es una bandera booleana: la función comprueba que esté presente, pero no valida criptográficamente la identidad del aprobador ni constituye por sí sola un sistema de autorización independiente. La identidad y los permisos de Telegram deben protegerse mediante la configuración de acceso de Hermes. No se debe exponer el bot ni la API de Flask a redes no confiables.
+
+---
+
+## 6. Monitoreo y alertas
+
+El proyecto combina dos mecanismos complementarios:
+
+### Monitoreo del backend
+
+El backend Flask consulta periódicamente las estadísticas del controlador y actualiza el estado de la topología. En la configuración validada del laboratorio, el sondeo del backend se realiza aproximadamente cada **2 segundos**. También actualiza el estado físico de switches y puertos, además de la información de descubrimiento LLDP.
+
+Cuando detecta cambios de estado, el backend puede recalcular rutas para mantener conectividad y generar notificaciones de eventos.
+
+### Monitor programado con cron
+
+scripts/monitor.py se ejecuta de forma independiente cada **5 minutos**. Consulta las herramientas de monitoreo, compara la utilización con el umbral configurado y gestiona alertas de Telegram.
+
+- Umbral predeterminado: **0.70 (70 %)**.
+- Considera utilización observada y predicción de utilización.
+- Mantiene estado para evitar notificaciones repetidas.
+- Puede enviar alertas de anomalía y recuperación.
+- Incluye una opción de prueba de envío: --test-alert.
+
+**Los intervalos son distintos:** el sondeo del backend y la tarea cron son procesos separados. La ejecución del cron cada cinco minutos no significa que todas las consultas del backend ocurran cada cinco minutos.
+
+---
+
+## 7. Consola web NOC
+
+La consola web se sirve desde Flask y permite observar la infraestructura desde un navegador. La interfaz utiliza Vue 3 y Cytoscape para representar la topología y sus elementos.
+
+Funciones de la consola:
+
+- Visualización del controlador, switches, hosts y enlaces.
+- Estado y métricas disponibles de los enlaces.
+- Representación de rutas entre hosts.
+- Consulta y selección del algoritmo de enrutamiento.
+- Indicadores del estado del agente y de la supervisión.
+- Acciones de consulta y diagnóstico disponibles en la aplicación.
+
+Dirección de referencia: **http://192.168.56.101:5000**
+
+La interfaz es un cliente de Flask; Ryu continúa siendo el controlador SDN.
+
+---
+
+## 8. Estructura del repositorio
+
+~~~text
 NetOps_AI/
 ├── base_sdn_kdn/
-│   ├── server.py                # API REST Flask, sincronizacion OpenFlow, ML y alertas
-│   ├── static/index.html        # Consola visual NOC en vivo (topologia, carga y controles)
-│   ├── nsfnet.py                # Topologia NSFNET para Mininet (14 switches, 21 enlaces)
-│   ├── routing.py               # Calculo de rutas Dijkstra (hops, bw, ml)
-│   ├── collector.py             # Recolector de telemetria de enlaces hacia CSV
-│   ├── train_final_kdn.py       # Entrenamiento y evaluacion del modelo Random Forest
-│   ├── model.joblib             # Modelo entrenado de prediccion de utilizacion
-│   ├── metrics.json             # Metricas de evaluacion del modelo (MSE, RMSE, MAE)
-│   └── requirements_entorno.txt
+│   ├── server.py                  # Backend Flask, API, monitoreo y rutas
+│   ├── static/
+│   │   └── index.html             # Consola web NOC
+│   ├── nsfnet.py                  # Topología NSFNET para Mininet
+│   ├── routing.py                 # Lógica de rutas de la base SDN/KDN
+│   ├── collector.py               # Recolección de telemetría
+│   ├── train_final_kdn.py         # Entrenamiento/evaluación del predictor
+│   ├── model.joblib               # Modelo Random Forest usado por el backend
+│   ├── metrics.json               # Métricas registradas del modelo
+│   └── requirements_entorno.txt   # Dependencias del entorno base
 ├── tools/
-│   ├── controller_tools.py      # Estado de switches y LLDP en Ryu
-│   ├── topology_tools.py        # Topologia, nodos/enlaces caidos y algoritmo activo
-│   ├── monitoring_tools.py      # Utilizacion observada, prediccion ML, descartes y alertas
-│   ├── connectivity_tools.py    # Auditoria OpenFlow, ping en Mininet, traceroute y ARP
-│   └── routing_tools.py         # Ruta actual, propuesta alternativa, apply y auditoria
+│   ├── controller_tools.py        # Estado del controlador
+│   ├── topology_tools.py          # Topología
+│   ├── monitoring_tools.py        # Métricas y anomalías
+│   ├── connectivity_tools.py      # Conectividad, traceroute y ARP
+│   └── routing_tools.py           # Consulta, propuesta y aplicación de rutas
 ├── scripts/
-│   ├── start_hermes.sh          # Lanzador reproducible del contenedor hermes-netops
-│   └── monitor.py               # Watchdog cada 5 min + alertas consolidadas a Telegram
-├── skills/netops-sdn/SKILL.md   # Reglas operativas y gobernanza de Hermes Agent
-├── config/settings.example.env  # Plantilla de variables sin credenciales reales
-├── tests/                       # 9 scripts .sh de fallas y trafico para Mininet
-├── logs/
-│   ├── audit.jsonl              # Bitacora persistente de propuestas, aprobaciones y cambios
-│   └── monitor.jsonl            # Historial de detecciones, alertas y recuperaciones
+│   ├── start_hermes.sh            # Inicio del contenedor Hermes
+│   └── monitor.py                 # Monitor programado y alertas Telegram
+├── skills/
+│   └── netops-sdn/
+│       └── SKILL.md               # Procedimiento operativo del agente
+├── config/
+│   └── settings.example.env       # Plantilla sin secretos
+├── datasets/
+│   ├── README.md                  # Descripción, variables y limitaciones
+│   └── nsfnet_dataset_100815.csv  # Dataset de telemetría NSFNET
+├── tests/
+│   ├── _nsfnet_map.py             # Mapa de enlaces y puertos NSFNET
+│   └── ...                        # Escenarios de falla y generación de tráfico
 ├── docs/
-│   └── 06_pruebas_y_evidencias.md  # Matriz de pruebas verificadas (T01-T16)
-└── docker-compose.yml           # Definicion declarativa del servicio hermes-netops
-```
+│   └── 06_pruebas_y_evidencias.md # Matriz de pruebas T01–T16
+├── logs/                          # Registros de auditoría y monitoreo
+└── docker-compose.yml             # Definición del contenedor Hermes
+~~~
+
+Los datos de ejecución, credenciales y registros locales pueden estar excluidos del control de versiones. La presencia de una ruta en este árbol no implica que los registros generados durante una ejecución estén incluidos en GitHub.
+
+### Dataset de telemetría NSFNET
+
+El archivo `datasets/nsfnet_dataset_100815.csv` contiene 100.815 registros históricos de telemetría, distribuidos en nueve columnas. En las verificaciones realizadas se encontraron cero valores nulos y cero filas duplicadas.
+
+La documentación de las variables, el uso previsto en Machine Learning, las limitaciones y el hash SHA-256 se encuentran en `datasets/README.md`.
+
+El script `base_sdn_kdn/train_final_kdn.py` construye características temporales y genera un modelo y métricas candidatos. Su ejecución no implica la sustitución automática del modelo activo del backend.
+
+**Limitación del conjunto:** la variable `drops` contiene únicamente valores cero. Por tanto, estos datos no permiten evaluar adecuadamente la predicción de descartes de paquetes.
+
+### Auxiliar de pruebas NSFNET
+
+El archivo `tests/_nsfnet_map.py` define los 21 enlaces de la topología y permite obtener los 42 pares de puertos dirigidos. Los scripts de activación, desactivación y consulta de fallas que lo importan necesitan este auxiliar para funcionar.
+
+El archivo fue incorporado al repositorio local y su compilación con Python fue verificada. La reproducibilidad desde una clonación limpia deberá comprobarse una vez publicado en GitHub.
 
 ---
 
-## 5. Monitoreo en vivo, detección de fallas y consola NOC
+## 9. Instalación y despliegue
 
-Sobre la base SDN/KDN del proyecto anterior, NetOps AI añade mecanismos orientados a operación real y fidelidad contra el plano de datos:
+Esta guía describe el orden de arranque del laboratorio. Los comandos deben ejecutarse en la VM indicada y adaptarse si cambian las rutas de usuario o direcciones IP.
 
-* **Complemento al descubrimiento LLDP:** la topología base sigue apoyándose en LLDP (`/v1.0/topology/links`), pero como la expiración LLDP puede tardar hasta ~10 s al caer un nodo o puerto, `_refresh_physical_state()` en `server.py` cruza **`/stats/switches` + `/stats/portdesc/{dpid}` (`OFPPC_PORT_DOWN` / `OFPPS_LINK_DOWN`) + LLDP** para detectar caídas en el mismo ciclo de sondeo (`2 s`).
-* **Auditoría real de rutas en `/api/path`:** la interfaz web no dibuja rutas en memoria; recorre salto a salto las reglas activas en `/stats/flow/{dpid}` (`cookie=1`, `OUTPUT:<puerto>`), evitando mostrar caminos fantasma sobre enlaces caídos.
-* **Autoconvergencia OpenFlow:** cuando cambia el estado físico de switches o enlaces, `monitor()` purga rutas rotas y ejecuta `install(algo, full=True)` con reintento automático.
-* **Alertas consolidadas sin duplicados:** temporizador *debounce* de `5.0 s` en `server.py` para agrupar un nodo caído junto con sus enlaces afectados en una sola notificación de Telegram, coordinado mediante `fcntl.flock` con el cron de `scripts/monitor.py`.
-* **Consola visual NOC (`http://192.168.56.101:5000`):** indicadores de nodos y enlaces caídos, ficha `UP`/`DOWN` al seleccionar cada nodo, estado de Hermes/monitor y acciones rápidas (`Ping`, `Recalcular rutas`, `Auditoría rápida`).
+### 9.1. SDN-RYU — controlador
 
----
+Iniciar el contenedor Ryu con las aplicaciones REST necesarias para OpenFlow y descubrimiento de topología. REST debe estar disponible en el puerto 8080 y OpenFlow en el 6653.
 
-## 6. Enrutamiento inteligente con Machine Learning (Base SDN/KDN)
+Ejemplo de ejecución Docker (la imagen y el comando deben corresponder a la imagen Ryu preparada para el laboratorio):
 
-`base_sdn_kdn/train_final_kdn.py` entrena un regresor **Random Forest** (`100` estimadores, `max_depth=12`, `random_state=42`) sobre `100.815` registros (`98.583` muestras modelables en `558` sesiones; corte cronológico `80/20`: `78.862` entrenamiento y `19.679` prueba) para predecir la utilización 2 s adelante con 9 variables (`util`, `util_l1`, `util_l2`, `util_l3`, `util_ma5`, `tx_pkts`, `drops`, `bw`, `delay`).
+~~~bash
+sudo docker run --rm --name ryu-controller --network host ryu-controller
+~~~
 
-| Subconjunto de prueba | n | RMSE Baseline | RMSE Lineal | RMSE RF | MAE RF |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| General | 19.679 | 0.1181 | 0.1111 | 0.1001 | 0.0330 |
-| Con tráfico | 18.180 | 0.1216 | 0.1145 | 0.1036 | 0.0349 |
-| Carga >= 1% | 6.340 | 0.1824 | 0.1745 | 0.1618 | 0.0774 |
-| Carga >= 10% | 4.337 | 0.2035 | 0.1956 | 0.1823 | 0.0995 |
+Comprobar que el controlador inicia sin errores y que los puertos requeridos están escuchando.
 
-Random Forest obtuvo menor MSE y RMSE que las referencias en los cuatro subconjuntos evaluados. En modo **`ml`**, el costo de cada enlace se pondera como `delay / (1 - min(pred, 0.95))`, desviando el tráfico lejos de enlaces saturados o próximos a congestionarse.
+### 9.2. SDN-MININET — topología
 
----
+Iniciar Mininet utilizando el archivo de topología del proyecto y apuntar los switches al controlador SDN-RYU (192.168.56.103, puerto 6653). Mantener la topología activa durante las pruebas.
 
-## 7. Scripts de simulación y pruebas (`tests/`)
+Archivo de referencia: **base_sdn_kdn/nsfnet.py**.
 
-Cada script cumple una función separada para reproducir fallas, congestión y restauración durante pruebas y demostración:
+Desde la consola Mininet se pueden realizar pruebas de conectividad:
 
-| Script | Uso | Función |
-| :--- | :--- | :--- |
-| `desactivar_enlace.sh` | `bash tests/desactivar_enlace.sh <sw1> <sw2>` | Desactiva un enlace específico entre dos switches. |
-| `activar_enlace.sh` | `bash tests/activar_enlace.sh <sw1> <sw2>` | Restaura un enlace previamente desactivado. |
-| `desactivar_nodo.sh` | `bash tests/desactivar_nodo.sh <sw>` | Desconecta un switch de Ryu y baja sus puertos. |
-| `activar_nodo.sh` | `bash tests/activar_nodo.sh <sw>` | Reconecta un switch a Ryu y levanta sus puertos. |
-| `trafico_medio.sh` | `bash tests/trafico_medio.sh` | Genera carga moderada con `iperf` (~50–60% en enlaces de 5 Mbps). |
-| `trafico_alto.sh` | `bash tests/trafico_alto.sh` | Genera saturación (`>= 70%` / `> 85%`) para disparar alertas y desvío ML. |
-| `detener_trafico.sh` | `bash tests/detener_trafico.sh` | Detiene únicamente los procesos `iperf` sin modificar nodos ni enlaces. |
-| `estado_fallas.sh` | `bash tests/estado_fallas.sh` | Reporta nodos caídos, enlaces caídos y estado de tráfico `iperf`. |
-| `activar_todo.sh` | `bash tests/activar_todo.sh` | Restaura los 14 switches OVS y enlaces NSFNET (sin detener tráfico `iperf`). |
+~~~text
+mininet> h1 ping -c 4 h14
+mininet> h14 ping -c 4 h1
+~~~
 
----
+### 9.3. SDN-APP — backend
 
-## 8. Guía rápida de despliegue y validación
+Clonar el repositorio y preparar el entorno Python de acuerdo con las dependencias del proyecto. Configurar las direcciones de Ryu, Flask y Mininet según la red del laboratorio.
 
-1. **`SDN-RYU` (`192.168.56.103`):** iniciar `ryu-controller` ejecutando `ryu.app.ofctl_rest` y `ryu.app.rest_topology` en el puerto `8080`.
-2. **`SDN-MININET` (`192.168.56.102`):** lanzar `base_sdn_kdn/nsfnet.py` apuntando al controlador en `192.168.56.103`.
-3. **`SDN-APP` (`192.168.56.101`):** copiar `config/settings.example.env` a `~/.hermes/.env` (`chmod 600`), completar `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USERS` y `TELEGRAM_HOME_CHANNEL`, e instalar `base_sdn_kdn/requirements_entorno.txt`.
-4. **Arrancar backend, agente y cron en `SDN-APP`:**
+Iniciar el backend:
 
-```bash
-cd ~/NetOps_AI/base_sdn_kdn && KDN_RECORD_DATASET=0 python3 server.py
+~~~bash
+cd ~/NetOps_AI/base_sdn_kdn
+KDN_RECORD_DATASET=0 python3 server.py
+~~~
+
+El backend debe quedar escuchando en el puerto 5000.
+
+### 9.4. Configurar Hermes y Telegram
+
+Crear el archivo privado a partir de la plantilla:
+
+~~~bash
+mkdir -p ~/.hermes
+cp ~/NetOps_AI/config/settings.example.env ~/.hermes/.env
+chmod 600 ~/.hermes/.env
+nano ~/.hermes/.env
+~~~
+
+Completar los valores reales de Gemini y Telegram. No publicar el contenido de este archivo, no copiar tokens en capturas ni incluirlos en commits.
+
+| Variable | Propósito |
+|---|---|
+| GEMINI_API_KEY | Credencial del proveedor LLM |
+| GEMINI_BASE_URL | Endpoint del proveedor |
+| TELEGRAM_BOT_TOKEN | Token privado del bot |
+| TELEGRAM_ALLOWED_USERS | Identificadores autorizados según la configuración de Hermes |
+| TELEGRAM_HOME_CHANNEL | Chat o canal de notificaciones |
+| RYU_REST_URL | URL REST de Ryu |
+| FLASK_API_URL | URL del backend Flask |
+| MININET_SSH_HOST | Host SSH usado por las pruebas de dataplane |
+| UTIL_WARN_THRESHOLD | Umbral de utilización para alertas |
+| NETOPS_AUDIT_LOG | Ruta del registro de auditoría dentro del contenedor |
+
+Iniciar Hermes:
+
+~~~bash
 bash ~/NetOps_AI/scripts/start_hermes.sh
-```
+~~~
 
-```text
+El lanzador utiliza Docker con red del host y monta el repositorio en /opt/NetOps_AI y los datos de Hermes en /opt/data.
+
+### 9.5. Programar el monitor
+
+En SDN-APP, registrar el monitor en el crontab del usuario que ejecuta el proyecto. Ejemplo:
+
+~~~cron
 */5 * * * * /usr/bin/python3 /home/juanss/NetOps_AI/scripts/monitor.py >> /home/juanss/NetOps_AI/logs/cron.log 2>&1
-```
+~~~
 
-5. **Validación y evidencias:** abrir `http://192.168.56.101:5000`, consultar la matriz `T01`–`T16` en [`docs/06_pruebas_y_evidencias.md`](docs/06_pruebas_y_evidencias.md), ejecutar los escenarios de `tests/` y revisar las bitácoras reales en `logs/audit.jsonl` y `logs/monitor.jsonl`.
+Ajustar las rutas absolutas si el usuario o directorio de instalación son diferentes.
 
 ---
 
-## 9. Seguridad y control de versiones
+## 10. Validación y demostración
 
-El archivo `.gitignore` excluye `.env`, `*.env` (excepto `*.example.env`), `__pycache__/`, `*.csv`, `logs/cron.log` y `logs/monitor_state.json`. El repositorio contiene únicamente código, documentación, configuración de ejemplo y registros sin credenciales.
+### Consultas básicas
+
+Ejecutar en SDN-APP:
+
+~~~bash
+python3 ~/NetOps_AI/tools/controller_tools.py --pretty
+python3 ~/NetOps_AI/tools/topology_tools.py --pretty
+python3 ~/NetOps_AI/tools/monitoring_tools.py --pretty
+python3 ~/NetOps_AI/tools/connectivity_tools.py --src 1 --dst 14 --pretty
+python3 ~/NetOps_AI/tools/routing_tools.py current --src 1 --dst 14 --pretty
+~~~
+
+En SDN-MININET, desde la consola mininet>:
+
+~~~text
+h1 ping -c 4 h14
+h14 ping -c 4 h1
+~~~
+
+Para probar el envío de una alerta:
+
+~~~bash
+cd ~/NetOps_AI
+python3 scripts/monitor.py --test-alert
+~~~
+
+### Pruebas de fallos, convergencia y recuperación de topología
+
+Además de las pruebas de remediación conversacional, se realizaron pruebas operativas manipulando la topología desde Mininet:
+
+- Deshabilitar individualmente enlaces entre switches y observar cómo cambia la topología disponible.
+- Deshabilitar varios enlaces (incluidas pruebas con dos, tres y cuatro enlaces) y comprobar que el backend vuelve a calcular las rutas usando los enlaces que permanecen activos.
+- Deshabilitar switches/nodos y comprobar que las rutas que dependían de ellos dejan de utilizarse y se recalculan cuando existe un camino alternativo.
+- Observar la actualización de la ruta en la consola web NOC mientras cambia el estado físico de la red.
+- Restablecer enlaces y switches y comprobar la recuperación de la topología y de las rutas.
+- Verificar las notificaciones de Telegram asociadas a los cambios físicos y a la recuperación/estabilización de la red.
+
+El backend sondea el estado físico aproximadamente cada 2 segundos. Cuando detecta un cambio en el conjunto de switches o enlaces activos, purga rutas que ya no son válidas y solicita una instalación completa de rutas para la política activa. Además, programa una comprobación del monitor para notificar el evento por Telegram. La notificación de recuperación se genera cuando el monitor detecta que la red vuelve a estar estable.
+
+Estas pruebas demuestran **detección de cambios físicos, recálculo de rutas y notificación de eventos**. No deben confundirse con la remediación conversacional: en este escenario la reacción ante el cambio físico es automática, mientras que el cambio de política solicitado por Hermes requiere aprobación.
+
+### Guion de prueba integral de remediación
+
+1. Solicitar por Telegram un diagnóstico de NSFNET.
+2. Pedir al agente evaluar una ruta alternativa sin modificar la red.
+3. Revisar la propuesta: algoritmo, ruta actual, alternativa y justificación.
+4. Rechazar la propuesta y comprobar que queda bloqueada y el algoritmo permanece igual.
+5. Autorizar expresamente una propuesta.
+6. Comprobar que cambia el algoritmo y se actualizan las reglas OpenFlow.
+7. Ejecutar ping real entre h1 y h14 desde Mininet.
+8. Revisar el registro de auditoría y mostrar la topología en la consola NOC.
+
+### Evidencia funcional obtenida en el laboratorio
+
+En una prueba de remediación reportada en el laboratorio, se recorrió el escenario entre h1 y h14:
+
+| Etapa | Resultado observado |
+|---|---|
+| Diagnóstico inicial | Ryu reportado saludable; 14/14 switches y 42 enlaces dirigidos LLDP |
+| Estado inicial | Algoritmo ml; ruta s1 → s8 → s9 → s12 → s14 |
+| Propuesta | Alternativa bw; ruta s1 → s3 → s6 → s14 |
+| Rechazo sin --approved | executed: false, status: blocked_pending_approval; se mantuvo ML y la ruta original |
+| Autorización explícita | La herramienta aplicó bw; el reporte indicó 23 reglas de flujo actualizadas |
+| Verificación | El reporte indicó openflow_rules_verified: true y connectivity_ok: true |
+| Plano de datos | Se informó 0 % de paquetes perdidos en los pings de ida y retorno desde Mininet |
+
+La matriz ampliada de escenarios está en **docs/06_pruebas_y_evidencias.md**. Algunas pruebas documentadas corresponden a ejecuciones realizadas en el laboratorio y no a una ejecución automatizada desde una clonación limpia; en particular, los scripts de fallos de enlace dependen del auxiliar señalado arriba. Los resultados corresponden a las condiciones de esa ejecución y pueden variar con el tráfico, el estado de los enlaces y las métricas.
+
+---
+
+## 11. Registros y trazabilidad
+
+- **logs/audit.jsonl:** propuestas, operaciones bloqueadas, cambios aplicados, aprobador informado y resultados de verificación.
+- **logs/monitor.jsonl:** eventos detectados por el monitor programado y resultados de alertas.
+- **logs/cron.log:** salida estándar y errores del proceso invocado por cron.
+
+Los registros son evidencia de ejecuciones anteriores, no una garantía de que la red conserve actualmente ese estado. Para conocer el estado actual deben ejecutarse nuevamente las herramientas de consulta.
+
+---
+
+## 12. Seguridad, limitaciones y consideraciones
+
+- **Secretos:** nunca subir .env, tokens de Telegram, claves de API, contraseñas ni datos privados al repositorio.
+- **Red de laboratorio:** Flask, Ryu REST y OpenFlow deben permanecer en una red controlada. No exponer las APIs de administración directamente a Internet.
+- **Autorización:** la Skill instruye al agente a esperar aprobación explícita. La bandera --approved no autentica por sí sola al usuario; la autorización conversacional y las restricciones de acceso del agente deben protegerse en la configuración de Hermes.
+- **Dataplane vs. control-plane:** openflow_rules_verified confirma la presencia de reglas consultadas en Ryu. La prueba de ping real requiere SSH hacia Mininet y ejecución dentro del host Mininet. Si no se ejecuta ping, debe informarse como verificación de plano de control, no como prueba de tráfico real.
+- **ARP:** si no está disponible la consulta directa en el host, la herramienta puede presentar el modelo ARP estático definido por la topología; debe identificarse como tal y no como una lectura dinámica.
+- **SSH:** la integración de conectividad utiliza SSH hacia Mininet. En un despliegue fuera del laboratorio deben configurarse claves, usuarios y validación de host de forma segura.
+- **Dependencias y datos:** algunos datos de entrenamiento y registros locales pueden no estar versionados. Para reproducir el entrenamiento se requiere disponer del dataset correspondiente y de dependencias compatibles.
+- **Entorno académico:** este repositorio documenta un prototipo experimental. Antes de utilizarlo en producción se requieren controles adicionales de autenticación, autorización, gestión de secretos, pruebas de resiliencia y endurecimiento de servicios.
+
+---
+
+## 13. Referencias internas
+
+- Microproyecto 2026-2 — Opción 1: NetOps AI, Universidad del Cauca.
+- Matriz de pruebas: **docs/06_pruebas_y_evidencias.md**.
+- Skill operativa: **skills/netops-sdn/SKILL.md**.
+- Backend y topología: **base_sdn_kdn/**.
+- Herramientas de operación: **tools/**.
+
+---
+
+**NetOps AI — observar, diagnosticar, proponer y remediar con supervisión humana.**

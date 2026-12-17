@@ -12,7 +12,7 @@ Usa EXCLUSIVAMENTE los scripts ubicados en `/opt/NetOps_AI/tools/` mediante la h
 - **Topología y predicciones ML:** `python3 /opt/NetOps_AI/tools/topology_tools.py --pretty`
 - **Métricas y detección de anomalías:** `python3 /opt/NetOps_AI/tools/monitoring_tools.py --pretty`
 - **Prueba de conectividad entre hosts (h1..h14):** `python3 /opt/NetOps_AI/tools/connectivity_tools.py --src <N> --dst <M> --pretty`
-- **Consultar ruta actual:** `python3 /opt/NetOps_AI/tools/routing_tools.py current --src <N> --dst <M> --pretty`
+- **Consultar ruta actual:** `python3 /opt/NetOps_AI/tools/routing_tools.py current --src <N> --dst <M>` *(Nota: El comando `current` no acepta el flag `--pretty`)*
 - **Proponer ruta alternativa (solo lectura):** `python3 /opt/NetOps_AI/tools/routing_tools.py propose --src <N> --dst <M> --reason "<motivo>" --pretty`
 - **Aplicar cambio de algoritmo (SOLO tras aprobación explícita del administrador):** `python3 /opt/NetOps_AI/tools/routing_tools.py apply --algo <hops|bw|ml> --approved --approver "<usuario>" --reason "<motivo>" --src <N> --dst <M> --pretty`
 

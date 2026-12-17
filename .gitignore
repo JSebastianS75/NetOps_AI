@@ -21,3 +21,4 @@ logs/monitor_state.json
 .DS_Store
 *.swp
 *~
+!datasets/nsfnet_dataset_100815.csv
