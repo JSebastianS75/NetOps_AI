@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-sudo pkill -9 -f iperf 2>/dev/null || true
 echo "[+] Restaurando todos los switches OVS y enlaces NSFNET..."
 for i in $(seq 1 14); do
   sudo ovs-vsctl set-controller s${i} tcp:192.168.56.103:6653 2>/dev/null || true

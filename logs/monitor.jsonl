@@ -203,3 +203,15 @@
 {"timestamp": "2026-12-16 23:30:02 UTC", "health": "normal", "action": "recovery_sent", "alerts": [], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
 {"timestamp": "2026-12-16 23:35:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
 {"timestamp": "2026-12-16 23:40:02 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16 23:45:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16 23:50:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-16 23:55:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-17 00:00:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-17 00:05:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-17 00:10:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-17 00:15:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-17 00:20:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-17 00:23:38 UTC", "health": "anomaly_detected", "action": "alert_sent", "alerts": ["Congestión activa en s3-s6: util=78.8% (>= 70%)"], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-17 00:24:37 UTC", "health": "normal", "action": "recovery_sent", "alerts": [], "telegram": {"sent": true, "via_ip": "149.154.166.110"}}
+{"timestamp": "2026-12-17 00:25:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
+{"timestamp": "2026-12-17 00:30:01 UTC", "health": "normal", "action": "none", "alerts": [], "telegram": null}
