@@ -374,6 +374,21 @@ cd ~/NetOps_AI
 python3 scripts/monitor.py --test-alert
 ~~~
 
+### Pruebas de fallos, convergencia y recuperación de topología
+
+Además de las pruebas de remediación conversacional, se realizaron pruebas operativas manipulando la topología desde Mininet:
+
+- Deshabilitar individualmente enlaces entre switches y observar cómo cambia la topología disponible.
+- Deshabilitar varios enlaces (incluidas pruebas con dos, tres y cuatro enlaces) y comprobar que el backend vuelve a calcular las rutas usando los enlaces que permanecen activos.
+- Deshabilitar switches/nodos y comprobar que las rutas que dependían de ellos dejan de utilizarse y se recalculan cuando existe un camino alternativo.
+- Observar la actualización de la ruta en la consola web NOC mientras cambia el estado físico de la red.
+- Restablecer enlaces y switches y comprobar la recuperación de la topología y de las rutas.
+- Verificar las notificaciones de Telegram asociadas a los cambios físicos y a la recuperación/estabilización de la red.
+
+El backend sondea el estado físico aproximadamente cada 2 segundos. Cuando detecta un cambio en el conjunto de switches o enlaces activos, purga rutas que ya no son válidas y solicita una instalación completa de rutas para la política activa. Además, programa una comprobación del monitor para notificar el evento por Telegram. La notificación de recuperación se genera cuando el monitor detecta que la red vuelve a estar estable.
+
+Estas pruebas demuestran **detección de cambios físicos, recálculo de rutas y notificación de eventos**. No deben confundirse con la remediación conversacional: en este escenario la reacción ante el cambio físico es automática, mientras que el cambio de política solicitado por Hermes requiere aprobación.
+
 ### Guion de prueba integral de remediación
 
 1. Solicitar por Telegram un diagnóstico de NSFNET.
